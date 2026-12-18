@@ -91,6 +91,37 @@ function restoreSnapshot(row){
   const photo=row.photo?db.prepare('SELECT data FROM photos WHERE hash=?').get(row.photo)?.data||'':''
   return {...JSON.parse(row.cv),photo}
 }
+// Full data export: orders with their CVs, team accounts (password hashes only), settings and AI usage.
+// Customer uploads, version history and the encrypted AI key are not included.
+function backup(){
+  return {format:'neatcv-backup',version:1,created:new Date().toISOString(),
+    orders:db.prepare('SELECT id,info,cv FROM orders ORDER BY id').all().map(r=>({id:r.id,info:JSON.parse(r.info),cv:r.cv?JSON.parse(r.cv):null})),
+    team:db.prepare('SELECT login,name,secret,active FROM team ORDER BY login').all(),
+    profiles:db.prepare('SELECT login,email,last_seen FROM team_profile ORDER BY login').all(),
+    settings:settings(),
+    usage:db.prepare('SELECT at,cv,provider,model,task,fallback,outcome,input,cached,output,cost FROM ai_usage ORDER BY id').all()}
+}
+const backupSchema=z.object({
+  format:z.literal('neatcv-backup'),version:z.literal(1),
+  orders:z.array(z.object({id:z.number().int().positive(),info:z.object({name:z.string(),phone:z.string(),design:z.string(),status:z.string(),version:z.number(),history:z.array(z.any())}).passthrough(),cv:documentSchema.nullable()})),
+  team:z.array(z.object({login:z.string().regex(/^[a-z][a-z0-9_-]{2,29}$/),name:z.string().max(80),secret:z.string().regex(/^[0-9a-f]{64}$/),active:z.number().int()})),
+  profiles:z.array(z.object({login:z.string(),email:z.string().nullable(),last_seen:z.number().nullable()})).default([]),
+  settings:z.object({phone:z.string(),visible:z.array(z.enum(designs)).min(1),requests:z.boolean(),uploads:z.boolean().default(false)}),
+  usage:z.array(z.object({at:z.number(),cv:z.string().nullable(),provider:z.string(),model:z.string(),task:z.string(),fallback:z.number(),outcome:z.string(),
+    input:z.number().nullable(),cached:z.number().nullable(),output:z.number().nullable(),cost:z.number().nullable()})).default([])
+})
+function restore(input){
+  const b=backupSchema.parse(input)
+  transaction(()=>{
+    for(const table of ['orders','team','team_profile','settings','ai_usage','snapshots','photos','pieces','uploads'])db.prepare('DELETE FROM '+table).run()
+    for(const o of b.orders)db.prepare('INSERT INTO orders(id,info,cv) VALUES(?,?,?)').run(o.id,JSON.stringify({...o.info,expires:undefined}),o.cv?JSON.stringify(o.cv):null)
+    for(const t of b.team)db.prepare('INSERT INTO team VALUES(?,?,?,?)').run(t.login,t.name,t.secret,t.active?1:0)
+    for(const p of b.profiles)db.prepare('INSERT INTO team_profile VALUES(?,?,?)').run(p.login,p.email,p.last_seen)
+    db.prepare('INSERT INTO settings VALUES(1,?)').run(JSON.stringify(b.settings))
+    for(const u of b.usage)db.prepare('INSERT INTO ai_usage VALUES(NULL,?,?,?,?,?,?,?,?,?,?,?)').run(u.at,u.cv,u.provider,u.model,u.task,u.fallback,u.outcome,u.input,u.cached,u.output,u.cost)
+  })
+  return {orders:b.orders.length,team:b.team.length}
+}
 function handle(path,data,user,req,send){
   const json=obj=>send(200,JSON.stringify(obj),'application/json')
   const deny=()=>send(403,'Access denied.')
@@ -133,6 +164,12 @@ function handle(path,data,user,req,send){
     const prefs=z.object({phone:z.union([phone,z.literal('')]),visible:z.array(z.enum(designs)).min(1).max(10),requests:z.boolean(),uploads:z.boolean().default(false)}).parse(data)
     db.prepare('INSERT OR REPLACE INTO settings VALUES(1,?)').run(JSON.stringify(prefs))
     return json(prefs)
+  }
+  if(path==='/api/backup'&&admin)return json(backup())
+  if(path==='/api/restore'&&admin){
+    if(data.confirm!=='RESTORE')return send(400,'Confirmation missing.')
+    const counts=restore(data.backup)
+    return json(counts)
   }
   if(path==='/api/team'&&admin){
     const login=z.string().regex(/^[a-z][a-z0-9_-]{2,29}$/).parse(data.login)
@@ -283,5 +320,5 @@ function usageReport(){
   }
 }
 
-return {identify,local,sourceFor,settings,handle,purge,usageKey,recordUsage,usageReport}
+return {identify,local,sourceFor,settings,handle,purge,usageKey,recordUsage,usageReport,backup}
 }

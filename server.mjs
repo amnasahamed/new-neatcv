@@ -17,7 +17,7 @@ if(host!=='127.0.0.1'&&!process.env.ADMIN_PASSWORD)throw Error('Set ADMIN_PASSWO
 for(const path of ['/admin','/admin/','/jobs','/jobs/'])files.set(path,read('studio/admin.html'))
 for(const file of ['admin.css','admin.js'])files.set('/studio/'+file,read('studio/'+file))
 const aiPaths=['/api/ai-usage','/api/ai-config','/api/ai-status','/api/extract']
-const endpoints=[...aiPaths,'/api/remove-source','/api/request','/api/orders','/api/order','/api/team','/api/settings','/api/job','/api/save-cv','/api/cv-versions','/api/cv-version']
+const endpoints=[...aiPaths,'/api/remove-source','/api/request','/api/orders','/api/order','/api/team','/api/settings','/api/job','/api/save-cv','/api/cv-versions','/api/cv-version','/api/backup','/api/restore']
 await cleanup()
 setInterval(()=>cleanup().catch(()=>console.warn('Inbox cleanup failed')),3600000).unref()
 let printing=false
@@ -46,7 +46,7 @@ http.createServer(async(req,res)=>{
     req.setEncoding('utf8')
     for await(const chunk of req){
       body+=chunk
-      if(body.length>(path==='/api/request'||path==='/api/extract'?7100000:2200000))return send(413,'File too large')
+      if(body.length>(path==='/api/restore'?60000000:path==='/api/request'||path==='/api/extract'?7100000:2200000))return send(413,'File too large')
     }
     data=JSON.parse(body)
     if(path==='/api/extract'&&data.orderSource){

@@ -254,6 +254,67 @@ $('prefs').onsubmit=async e=>{
   prefs=await api('settings',{visible,phone:$('phone').value.replace(/[ ()-]/g,''),requests:$('requests').checked,uploads:$('uploads').checked})
   msg('Gallery settings saved')
 }
+// Backups
+function saveFile(name,text){
+  const a=el('a')
+  a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}))
+  a.download=name
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+}
+async function downloadBackup(prefix='neatcv-backup'){
+  const data=await api('backup')
+  saveFile(prefix+'-'+new Date().toISOString().slice(0,16).replace(/[T:]/g,'-')+'.json',JSON.stringify(data))
+  return data
+}
+$('backup').onclick=async()=>{await downloadBackup();msg('Backup downloaded')}
+$('restoreFile').onclick=()=>$('backupFile').click()
+$('backupFile').onchange=async e=>{
+  const file=e.target.files[0]
+  e.target.value=''
+  if(!file)return
+  let data
+  try{data=JSON.parse(await file.text());if(data.format!=='neatcv-backup')throw Error()}
+  catch{return alert('This is not a NeatCV backup file.')}
+  const summary=data.orders.length+' orders and '+data.team.length+' team accounts from '+new Date(data.created).toLocaleString()
+  if(prompt('Restore '+summary+'?\n\nAll current data will be replaced. A backup of the current data downloads first.\n\nType RESTORE to continue.')!=='RESTORE')return
+  await downloadBackup('neatcv-before-restore')
+  const result=await api('restore',{confirm:'RESTORE',backup:data})
+  await load()
+  msg('Restored '+result.orders+' orders and '+result.team+' team accounts')
+}
+async function pitrStatus(){
+  try{await api('pitr',{action:'status'})}catch{return}
+  $('pitrPanel').hidden=false
+  const now=new Date(),local=d=>new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)
+  $('pitrTime').max=local(now)
+  $('pitrTime').min=local(new Date(now-30*86400000))
+  const undo=localStorage.getItem('neatcv.undo')
+  $('pitrUndo').hidden=!undo
+  if(undo)$('pitrNote').textContent='Last restore: '+new Date(Number(localStorage.getItem('neatcv.undoAt'))).toLocaleString()+'. Undo returns the data to how it was just before that restore.'
+}
+async function rewind(payload,done){
+  const result=await api('pitr',payload)
+  localStorage.setItem('neatcv.undo',result.undo)
+  localStorage.setItem('neatcv.undoAt',Date.now())
+  $('pitrNote').textContent='Restoring… the page reloads in a few seconds.'
+  setTimeout(()=>location.reload(),4000)
+  msg(done)
+}
+$('pitrRestore').onclick=async()=>{
+  const at=new Date($('pitrTime').value).getTime()
+  if(!at)return alert('Choose a date and time.')
+  if(prompt('Rewind ALL studio data to '+new Date(at).toLocaleString()+'?\nChanges made after that time will disappear (you can undo this).\n\nType RESTORE to continue.')!=='RESTORE')return
+  await rewind({action:'restore',at},'Restore started')
+}
+$('pitrUndo').onclick=async()=>{
+  if(!confirm('Undo the last restore and return to the data from just before it?'))return
+  const bookmark=localStorage.getItem('neatcv.undo')
+  await rewind({action:'undo',bookmark},'Undo started')
+  localStorage.removeItem('neatcv.undo')
+}
 function tab(){
   const key=admin&&['team','insights','settings'].includes(location.hash.slice(1))?location.hash.slice(1):'orders'
   for(const b of $('tabs').children){
@@ -286,7 +347,7 @@ async function load(){
     insights()
     manage()
     await loadUsage()
-    if(!savedConfig)await aiStatus()
+    if(!savedConfig){await aiStatus();await pitrStatus()}
   }
   draw()
   tab()

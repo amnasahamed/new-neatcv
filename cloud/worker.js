@@ -120,7 +120,7 @@ export class Studio extends DurableObject {
     if(!path.startsWith('/api/'))return send(404,'Not found')
     if(req.method!=='POST'||req.headers.get('Content-Type')!=='application/json'||req.headers.get('X-NeatCV')!=='studio')return send(403,'Invalid request')
     try{
-      const data=await readJSON(req,['/api/request','/api/extract'].includes(path)?7100000:2200000)
+      const data=await readJSON(req,path==='/api/restore'?60000000:['/api/request','/api/extract'].includes(path)?7100000:2200000)
       if(path==='/api/submit'){
         const body=JSON.stringify({...blank(),...z.object(fields).parse(data)})
         const code=randomBytes(8).toString('hex')
@@ -130,6 +130,21 @@ export class Studio extends DurableObject {
       if(path==='/api/import'){
         const row=this.sql.exec('SELECT body FROM inbox WHERE code=? AND expires>?',data.code,Date.now()).toArray()[0]
         return row?send(200,row.body,'application/json'):send(400,'Invalid or expired review code.')
+      }
+      if(path==='/api/pitr'){
+        // Cloudflare keeps 30 days of point-in-time history for SQLite Durable Objects.
+        if(user!=='admin')return send(403,'Admin access required.')
+        if(data.action==='status')return json({available:true,days:30})
+        let bookmark
+        if(data.action==='restore'){
+          const at=z.number().int().parse(data.at)
+          if(at>Date.now()||at<Date.now()-30*86400000)return send(400,'Choose a time within the last 30 days.')
+          bookmark=await this.ctx.storage.getBookmarkForTime(at)
+        }else if(data.action==='undo')bookmark=z.string().regex(/^[0-9a-f-]{20,120}$/).parse(data.bookmark)
+        else return send(400,'Unknown action.')
+        const undo=await this.ctx.storage.onNextSessionRestoreBookmark(bookmark)
+        setTimeout(()=>this.ctx.abort('Restoring to an earlier point in time'),100)
+        return json({undo})
       }
       if(path==='/api/check')return json(documentSchema.parse(data))
       if(path==='/api/pdf')return await pdf(documentSchema.parse(data),this.env.BROWSER)

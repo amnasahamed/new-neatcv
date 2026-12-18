@@ -37,6 +37,12 @@ The Worker serves a single gallery asset, injects current settings and protects 
 
 The application encrypts the saved AI credential with DATA_KEY. Customer records and CVs are accessible to the application in its database. Keep account access restricted and set a retention policy. Verify restore procedures before relying on the cloud store for live operations.
 
+## Backups
+
+Cloudflare keeps 30 days of point-in-time history for the studio's data. In **Admin → Settings → Automatic backups**, choose a date and time and select **Restore to this time**. This rewinds all data, including orders, team accounts and settings. **Undo last restore** returns to the state just before the restore. Point-in-time recovery only works on the deployed Worker, not in local simulation.
+
+For a copy outside Cloudflare, select **Download backup** regularly and keep the file in private storage. It contains orders, CVs, team accounts (password hashes only), settings and AI usage. It does not contain customer uploads, CV version history or the AI key. **Restore from backup…** replaces all current data with a backup file and downloads a copy of the current data first.
+
 ## Optional MCP connection
 
 The stdio MCP tool still runs on the staff computer. In the MCP client’s private environment set NEATCV_URL to the deployed HTTPS origin and NEATCV_AUTH to a dedicated staff account in the format username:password. Keep credentials out of source control. The prepare_cv tool then creates a private review code through /api/submit. Use that code in /create → MCP import. Without NEATCV_URL the tool uses the original local inbox.

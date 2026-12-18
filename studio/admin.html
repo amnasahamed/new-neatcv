@@ -62,7 +62,21 @@
 </div>
 <div class="panel pad"><h2>Gallery designs</h2><p>Choose which designs customers can see. All remain available in the studio.</p><div id="visible"></div>
 <button class="primary">Save settings</button></div>
-</form></section>
+</form>
+<br><div class="columns">
+<div class="panel pad"><h2>Backups</h2>
+<p>Download a complete copy of orders, CVs, team accounts, gallery settings and AI usage. It contains customer personal data: keep it in private, secure storage. Customer uploads, CV version history and the AI key are not included.</p>
+<div class="group" style="flex-wrap:wrap"><button type="button" class="primary" id="backup">Download backup</button><button type="button" id="restoreFile">Restore from backup…</button></div>
+<input type="file" id="backupFile" accept=".json,application/json" hidden>
+<p>Restoring replaces all current orders, CVs, team accounts and settings with the file’s contents. A backup of the current data downloads first.</p>
+</div>
+<div class="panel pad" id="pitrPanel" hidden><h2>Automatic backups</h2>
+<p>Cloudflare automatically keeps a restorable history of all studio data for the last 30 days. Restoring rewinds everything, including orders, team accounts and settings, to the chosen time.</p>
+<label>Restore to<input type="datetime-local" id="pitrTime"></label>
+<div class="group" style="flex-wrap:wrap"><button type="button" id="pitrRestore">Restore to this time</button><button type="button" id="pitrUndo" hidden>Undo last restore</button></div>
+<p id="pitrNote"></p>
+</div></div>
+</section>
 </main>
 <dialog id="drawer">
 <form id="edit">
