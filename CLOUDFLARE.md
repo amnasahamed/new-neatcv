@@ -1,6 +1,6 @@
 # Host NeatCV on Cloudflare
 
-Use the full Workers project. Uploading index.html alone only provides the offline gallery. The production Worker is named `neatcv-studio` in cloudflare.config.ts. Change that name before first deployment if the account already has a Worker with that name.
+Use the full Workers project. Uploading index.html alone only provides the offline gallery. The production Worker is named `new-neatcv` in cloudflare.config.ts. Change that name before first deployment if the account already has a Worker with that name.
 
 ## First deployment
 

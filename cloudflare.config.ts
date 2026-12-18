@@ -1,7 +1,7 @@
 import {defineConfig,bindings,exports} from 'cf/config'
 export default defineConfig({
   worker:{
-    name:'neatcv-studio',
+    name:'new-neatcv',
     entrypoint:'./cloud/worker.js',
     compatibilityDate:'2026-12-18',
     compatibilityFlags:['nodejs_compat'],
