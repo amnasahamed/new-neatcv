@@ -3,12 +3,14 @@ import http from 'node:http'
 import {readFileSync} from 'node:fs'
 import {sourceFor,handle,identify,settings,local,core} from './orders.mjs'
 import {authRoute} from './auth-routes.mjs'
+import {galleryPage,robots,sitemap,favicon} from './seo.mjs'
 import {chromium} from 'playwright-core'
 import {render,overflow} from './studio/render.js'
 import {documentSchema,cleanup,retrieve} from './drafts.mjs'
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8')
 const gallery=read('index.html')
+const ogImage=readFileSync(new URL('public/og-image.jpg',import.meta.url))
 const css=read('Templates/Editor/01-Cobalt.html').split('<style>')[1].split('</style>')[0]
 const files=new Map([['/create',read('studio/index.html')],['/create/',read('studio/index.html')],
   ['/studio/editor.js',read('studio/editor.js')],['/studio/render.js',read('studio/render.js')],
@@ -32,7 +34,13 @@ http.createServer(async(req,res)=>{
   }
   if(local&&!['localhost','127.0.0.1'].includes(req.headers.host?.split(':')[0]))return send(403,'Local access only')
   const path=req.url.split('?')[0]
-  if(path==='/')return send(200,gallery.replace('const CONFIG=null','const CONFIG='+JSON.stringify(settings())),'text/html;charset=utf-8')
+  const origin=(req.headers['x-forwarded-proto']==='https'?'https':'http')+'://'+(req.headers.host||host+':'+port)
+  if(path==='/')return send(200,galleryPage(gallery,origin,settings()),'text/html;charset=utf-8')
+  if(path==='/robots.txt')return send(200,robots(origin))
+  if(path==='/sitemap.xml')return send(200,sitemap(origin),'application/xml;charset=utf-8')
+  if(path==='/favicon.svg')return send(200,favicon,'image/svg+xml')
+  if(path==='/og-image.jpg')return send(200,ogImage,'image/jpeg')
+  res.setHeader('X-Robots-Tag','noindex, nofollow')
   if(path==='/login'||path.startsWith('/auth/')){
     const url=new URL(req.url,'http://'+(req.headers.host||'127.0.0.1'))
     const text=async()=>{let body='';for await(const chunk of req){body+=chunk;if(body.length>8192)break}return body}

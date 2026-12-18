@@ -6,6 +6,7 @@ import {z} from 'zod'
 import {createAI} from '../ai-core.mjs'
 import {createOrders} from '../order-core.mjs'
 import {authRoute} from '../auth-routes.mjs'
+import {galleryPage,robots,sitemap,favicon} from '../seo.mjs'
 import loginPage from '../studio/login.html?raw'
 import {fields,documentSchema} from '../schema.mjs'
 import {blank,render,overflow} from '../studio/render.js'
@@ -177,15 +178,27 @@ export default {
   async fetch(request,env,ctx){
     if(!env.ADMIN_PASSWORD||env.ADMIN_PASSWORD.length<4)return send(503,'Studio setup incomplete: ADMIN_PASSWORD must be at least 4 characters.')
     if(!(/^[0-9a-f]{64}$/i.test(env.DATA_KEY||'')))return send(503,'Studio setup incomplete: DATA_KEY must be 64 hex characters (0-9, a-f).')
-    const path=new URL(request.url).pathname
-    if(path==='/favicon.ico')return new Response(null,{status:204})
+    const url=new URL(request.url),path=url.pathname
+    const cache={'Cache-Control':'public, max-age=3600'}
+    if(path==='/favicon.ico')return Response.redirect(url.origin+'/favicon.svg',301)
+    if(path==='/favicon.svg')return send(200,favicon,'image/svg+xml',cache)
+    if(path==='/robots.txt')return send(200,robots(url.origin),'text/plain;charset=utf-8',cache)
+    if(path==='/sitemap.xml')return send(200,sitemap(url.origin),'application/xml;charset=utf-8',cache)
+    if(path==='/og-image.jpg'){
+      const image=await env.ASSETS.fetch(request)
+      return new Response(image.body,{status:image.status,headers:{'Content-Type':'image/jpeg','Cache-Control':'public, max-age=86400'}})
+    }
     const studio=ctx.exports.Studio.getByName('neatcv')
     if(path==='/'||path==='/index.html'){
+      if(path==='/index.html')return Response.redirect(url.origin+'/',301)
       const [asset,settings]=await Promise.all([env.ASSETS.fetch(new URL('/',request.url)),studio.gallerySettings()])
       if(!asset.ok)return send(503,'Gallery unavailable.')
-      const gallery=await asset.text()
-      return send(200,gallery.replace('const CONFIG=null','const CONFIG='+JSON.stringify(settings)),'text/html;charset=utf-8')
+      return send(200,galleryPage(await asset.text(),url.origin,settings),'text/html;charset=utf-8',{'Cache-Control':'public, max-age=300'})
     }
-    return studio.fetch(request)
+    // Staff and admin pages are kept out of search results.
+    const response=await studio.fetch(request)
+    const headers=new Headers(response.headers)
+    headers.set('X-Robots-Tag','noindex, nofollow')
+    return new Response(response.body,{status:response.status,statusText:response.statusText,headers})
   }
 }
