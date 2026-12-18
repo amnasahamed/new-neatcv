@@ -10,7 +10,7 @@
 <body>
 <header>
  <div class="logo"><svg viewBox="0 0 36 36"><rect x="3" y="5" width="22" height="28" rx="5" transform="rotate(-12 14 19)" fill="#b6a6ff"/><rect x="10" y="2" width="23" height="29" rx="5" fill="#6743e9"/><path stroke="white" stroke-width="2.4" d="M16 10h11M16 16h11M16 22h6"/></svg>neat<span>cv.</span><small>Staff studio</small></div>
- <div class="row"><button id="files">Files ▾</button><button id="export" class="primary"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Export PDF</button></div>
+ <div class="row"><form method="post" action="/auth/logout" class="signout"><button>Sign out</button></form><button id="files">Files ▾</button><button id="export" class="primary"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Export PDF</button></div>
 </header>
 <nav><button id="edit" aria-pressed="true">Edit</button><button id="view" aria-pressed="false">Preview</button></nav>
 <main>

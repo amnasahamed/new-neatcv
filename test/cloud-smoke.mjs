@@ -12,7 +12,7 @@ async function post(route,data={},user=auth){
   assert.equal(res.status,200,route+' '+body.slice(0,150))
   return JSON.parse(body)
 }
-assert.equal((await fetch(root+'/admin')).status,401)
+assert.equal((await fetch(root+'/admin',{redirect:'manual'})).status,303)
 const prefs=(await post('orders')).settings
 const sample={name:'Simulated Candidate',phone:'1234567890',design:'Mint'}
 const cv={...blank(),design:'Mint',name:sample.name,sections:[{title:'Skills',text:'Testing'}]}

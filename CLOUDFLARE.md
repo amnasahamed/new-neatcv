@@ -37,6 +37,19 @@ The Worker serves a single gallery asset, injects current settings and protects 
 
 The application encrypts the saved AI credential with DATA_KEY. Customer records and CVs are accessible to the application in its database. Keep account access restricted and set a retention policy. Verify restore procedures before relying on the cloud store for live operations.
 
+## Sign-in and Google accounts
+
+Admins and staff sign in at /login. Admin pages redirect there when signed out, and **Sign out** is at the top of each page. Sessions last 30 days. Ten wrong passwords from one address, or thirty for one username, lock sign-in for 15 minutes. Disabling an account, resetting its password or deleting it signs that person out everywhere. API clients such as the MCP tool can still send HTTP Basic credentials.
+
+To turn on **Sign in with Google**:
+
+1. In Google Cloud Console, open APIs & Services → Credentials. Create an **OAuth client ID** of type **Web application**. If asked, configure the consent screen first: choose External, and add your email.
+2. Under **Authorised redirect URIs**, add `https://<your-worker-host>/auth/google/callback`. Admin → Settings shows the exact address.
+3. Add two Worker secrets, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, as type **Secret**. Plain-text variables are removed on each deployment.
+4. In **Admin → Settings → Sign in with Google**, add the Google emails that should sign in as admin. In **Team**, set each staff member's Google email.
+
+Only Google accounts with a verified email that matches an admin email or an active team member can sign in. Password sign-in keeps working.
+
 ## Backups
 
 Cloudflare keeps 30 days of point-in-time history for the studio's data. In **Admin → Settings → Automatic backups**, choose a date and time and select **Restore to this time**. This rewinds all data, including orders, team accounts and settings. **Undo last restore** returns to the state just before the restore. Point-in-time recovery only works on the deployed Worker, not in local simulation.

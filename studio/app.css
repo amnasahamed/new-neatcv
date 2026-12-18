@@ -93,3 +93,5 @@ h1{font-size:25px}
 .version span{white-space:pre-line;font-size:13px}
 .version button{flex:none}
 #versionList{max-height:55dvh;overflow:auto}
+
+.signout{margin:0}.signout button{background:none;border:0;box-shadow:none;color:inherit;opacity:.7}

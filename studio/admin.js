@@ -285,6 +285,18 @@ $('backupFile').onchange=async e=>{
   await load()
   msg('Restored '+result.orders+' orders and '+result.team+' team accounts')
 }
+async function googleStatus(){
+  try{
+    const s=await (await fetch('/auth/status')).json()
+    $('googleStatus').textContent=s.google?'Active. The sign-in page shows a Sign in with Google button.':'Not set up yet. Add the GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET secrets to turn it on. Authorised redirect URI: '+s.callback
+  }catch{$('googleStatus').textContent=''}
+}
+$('googleForm').onsubmit=async e=>{
+  e.preventDefault()
+  const result=await api('access',{emails:$('adminEmails').value.split(/[\s,;]+/).filter(Boolean)})
+  $('adminEmails').value=result.emails.join('\n')
+  msg('Admin emails saved')
+}
 async function pitrStatus(){
   try{await api('pitr',{action:'status'})}catch{return}
   $('pitrPanel').hidden=false
@@ -337,6 +349,7 @@ async function load(){
   team=data.team
   admin=data.user==='admin'
   prefs=data.settings
+  if(admin)$('adminEmails').value=(data.adminEmails||[]).join('\n')
   $('identity').textContent=admin?(data.local?'Local admin':'Admin workspace'):who(data.user)
   for(const id of ['tabs','owner','archive','csv'])$(id).hidden=!admin
   const owner=$('owner').value
@@ -347,7 +360,7 @@ async function load(){
     insights()
     manage()
     await loadUsage()
-    if(!savedConfig){await aiStatus();await pitrStatus()}
+    if(!savedConfig){await aiStatus();await pitrStatus();await googleStatus()}
   }
   draw()
   tab()

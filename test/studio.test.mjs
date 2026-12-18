@@ -20,7 +20,7 @@ test('staff, MCP, mobile review, editing, reload and PDF', {timeout:90000},async
  t.after(async()=>{server.kill('SIGKILL');await rm(dir,{recursive:true,force:true})})
  await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject);server.once('exit',reject)})
  const url='http://127.0.0.1:'+env.PORT
- assert.equal((await fetch(url+'/create')).status,401)
+ assert.equal((await fetch(url+'/create',{redirect:'manual'})).status,303)
  assert.equal((await fetch(url)).status,200)
  const client=new Client({name:'test',version:'1'})
  await client.connect(new StdioClientTransport({command:process.execPath,args:['mcp.mjs'],env:{NEATCV_INBOX:dir}}))
@@ -31,7 +31,7 @@ test('staff, MCP, mobile review, editing, reload and PDF', {timeout:90000},async
  const code=result.content[0].text.match(/[a-f0-9]{16}/)[0]
  const browser=await chromium.launch({channel:'chrome'})
  t.after(()=>browser.close())
- const p=await browser.newPage({httpCredentials:{username:'staff',password:'testing'},viewport:{width:375,height:667},isMobile:true,hasTouch:true})
+ const p=await browser.newPage({extraHTTPHeaders:{authorization:'Basic '+Buffer.from('staff:'+'testing').toString('base64')},viewport:{width:375,height:667},isMobile:true,hasTouch:true})
  p.setDefaultTimeout(6000)
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))

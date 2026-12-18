@@ -5,6 +5,8 @@ import puppeteer from '@cloudflare/puppeteer'
 import {z} from 'zod'
 import {createAI} from '../ai-core.mjs'
 import {createOrders} from '../order-core.mjs'
+import {authRoute} from '../auth-routes.mjs'
+import loginPage from '../studio/login.html?raw'
 import {fields,documentSchema} from '../schema.mjs'
 import {blank,render,overflow} from '../studio/render.js'
 import template from '../Templates/Editor/01-Cobalt.html?raw'
@@ -111,10 +113,20 @@ export class Studio extends DurableObject {
   gallerySettings(){return this.orders.settings()}
   async fetch(req){
     const path=new URL(req.url).pathname.replace(/\/$/,'')||'/'
-    const client={headers:{authorization:req.headers.get('Authorization')},socket:{remoteAddress:req.headers.get('CF-Connecting-IP')||'local'}}
+    const client={headers:{authorization:req.headers.get('Authorization'),cookie:req.headers.get('Cookie')},socket:{remoteAddress:req.headers.get('CF-Connecting-IP')||'local'}}
+    if(path==='/login'||path.startsWith('/auth/')){
+      const url=new URL(req.url)
+      const result=await authRoute(this.orders,{...client,method:req.method,url,ip:client.socket.remoteAddress,secure:url.protocol==='https:',text:()=>req.text()},this.env,loginPage)
+      if(!result)return send(404,'Not found')
+      const headers=new Headers({'Cache-Control':'no-store','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'})
+      for(const [k,v] of Object.entries(result.headers))for(const item of [v].flat())headers.append(k,item)
+      return new Response(result.body||null,{status:result.status,headers})
+    }
     const user=this.orders.identify(client)
     if(path!=='/api/request'&&(!user||(path==='/admin'&&user!=='admin'))){
-      return send(401,'Sign-in required','text/plain',{'WWW-Authenticate':'Basic realm="NeatCV Studio"'})
+      if(path.startsWith('/api/'))return send(401,'Sign-in required')
+      const url=new URL(req.url)
+      return send(303,'',undefined,{Location:user?'/jobs':'/login?next='+encodeURIComponent(url.pathname+url.search)})
     }
     if(files.has(path))return send(200,files.get(path),path.endsWith('.js')?'text/javascript;charset=utf-8':path.endsWith('.css')?'text/css':'text/html;charset=utf-8')
     if(!path.startsWith('/api/'))return send(404,'Not found')

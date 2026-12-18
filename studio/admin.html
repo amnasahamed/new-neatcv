@@ -11,7 +11,7 @@
 <header><div class="wrap row">
 <a class="logo" href="/"><svg viewBox="0 0 36 36"><rect x="3" y="5" width="22" height="28" rx="5" transform="rotate(-12 14 19)" fill="#b6a6ff"/><rect x="10" y="2" width="23" height="29" rx="5" fill="#6743e9"/><path stroke="white" stroke-width="2.4" d="M16 10h11M16 16h11M16 22h6"/></svg>neat<span>cv.</span></a>
 <nav id="tabs"><button data-tab="orders">Orders</button><button data-tab="insights">Insights</button><button data-tab="team">Team</button><button data-tab="settings">Settings</button></nav>
-<a class="studio" href="/create">Open studio ↗</a></div></header>
+<a class="studio" href="/create">Open studio ↗</a><form method="post" action="/auth/logout" class="signout"><button>Sign out</button></form></div></header>
 <main class="wrap">
 <div class="row title"><div><small id="identity"></small><h1 id="heading">Orders</h1></div><button id="new" class="primary" hidden>＋ New order</button></div>
 <section id="orders">
@@ -70,6 +70,11 @@
 <input type="file" id="backupFile" accept=".json,application/json" hidden>
 <p>Restoring replaces all current orders, CVs, team accounts and settings with the file’s contents. A backup of the current data downloads first.</p>
 </div>
+<form class="panel pad" id="googleForm"><h2>Sign in with Google</h2>
+<p id="googleStatus"></p>
+<label>Admin Google emails<textarea id="adminEmails" rows="3" placeholder="one email per line"></textarea></label>
+<p>These Google accounts sign in as admin. Staff sign in with Google using the email set on their account in Team. Password sign-in keeps working.</p>
+<button class="primary">Save admin emails</button></form>
 <div class="panel pad" id="pitrPanel" hidden><h2>Automatic backups</h2>
 <p>Cloudflare automatically keeps a restorable history of all studio data for the last 30 days. Restoring rewinds everything, including orders, team accounts and settings, to the chosen time.</p>
 <label>Restore to<input type="datetime-local" id="pitrTime"></label>

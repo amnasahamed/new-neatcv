@@ -121,3 +121,5 @@ h1{font-size:29px}
 #providerForm .group button{flex:1 1 auto}
 #discovery{font-size:13px}
 }
+
+.signout{margin:0}.signout button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;opacity:.75;padding:6px 8px}.signout button:hover{opacity:1}

@@ -1,7 +1,8 @@
 import {ai} from './ai.mjs'
 import http from 'node:http'
 import {readFileSync} from 'node:fs'
-import {sourceFor,handle,identify,settings,local} from './orders.mjs'
+import {sourceFor,handle,identify,settings,local,core} from './orders.mjs'
+import {authRoute} from './auth-routes.mjs'
 import {chromium} from 'playwright-core'
 import {render,overflow} from './studio/render.js'
 import {documentSchema,cleanup,retrieve} from './drafts.mjs'
@@ -17,7 +18,7 @@ if(host!=='127.0.0.1'&&!process.env.ADMIN_PASSWORD)throw Error('Set ADMIN_PASSWO
 for(const path of ['/admin','/admin/','/jobs','/jobs/'])files.set(path,read('studio/admin.html'))
 for(const file of ['admin.css','admin.js'])files.set('/studio/'+file,read('studio/'+file))
 const aiPaths=['/api/ai-usage','/api/ai-config','/api/ai-status','/api/extract']
-const endpoints=[...aiPaths,'/api/remove-source','/api/request','/api/orders','/api/order','/api/team','/api/settings','/api/job','/api/save-cv','/api/cv-versions','/api/cv-version','/api/backup','/api/restore']
+const endpoints=[...aiPaths,'/api/remove-source','/api/request','/api/orders','/api/order','/api/team','/api/settings','/api/job','/api/save-cv','/api/cv-versions','/api/cv-version','/api/backup','/api/restore','/api/access']
 await cleanup()
 setInterval(()=>cleanup().catch(()=>console.warn('Inbox cleanup failed')),3600000).unref()
 let printing=false
@@ -32,10 +33,18 @@ http.createServer(async(req,res)=>{
   if(local&&!['localhost','127.0.0.1'].includes(req.headers.host?.split(':')[0]))return send(403,'Local access only')
   const path=req.url.split('?')[0]
   if(path==='/')return send(200,gallery.replace('const CONFIG=null','const CONFIG='+JSON.stringify(settings())),'text/html;charset=utf-8')
+  if(path==='/login'||path.startsWith('/auth/')){
+    const url=new URL(req.url,'http://'+(req.headers.host||'127.0.0.1'))
+    const text=async()=>{let body='';for await(const chunk of req){body+=chunk;if(body.length>8192)break}return body}
+    const result=await authRoute(core,{method:req.method,url,ip:req.socket.remoteAddress,secure:req.headers['x-forwarded-proto']==='https',headers:req.headers,socket:req.socket,text},process.env,read('studio/login.html'))
+    if(result){res.writeHead(result.status,result.headers);return res.end(result.body)}
+    return send(404,'Not found')
+  }
   const user=identify(req)
   if(path!=='/api/request'&&(!user||(path.startsWith('/admin')&&user!=='admin'))){
-    res.setHeader('WWW-Authenticate','Basic realm="NeatCV Studio"')
-    return send(401,'Sign-in required')
+    if(path.startsWith('/api/'))return send(401,'Sign-in required')
+    res.writeHead(303,{Location:user?'/jobs':'/login?next='+encodeURIComponent(req.url)})
+    return res.end()
   }
   if(files.has(path))return send(200,files.get(path),path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':'text/html;charset=utf-8')
   if(!endpoints.includes(path)&&!['/api/import','/api/pdf','/api/check'].includes(path))return send(404,'Not found')

@@ -15,27 +15,89 @@ db.exec(`
  CREATE INDEX IF NOT EXISTS snapshots_order ON snapshots(order_id,id);
  CREATE TABLE IF NOT EXISTS photos(hash TEXT PRIMARY KEY, data TEXT);
  CREATE TABLE IF NOT EXISTS team_profile(login TEXT PRIMARY KEY, email TEXT UNIQUE, last_seen INTEGER);
+ CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, login TEXT, created INTEGER, expires INTEGER);
+ CREATE TABLE IF NOT EXISTS login_failures(id INTEGER PRIMARY KEY, ip TEXT, login TEXT, at INTEGER);
+ CREATE TABLE IF NOT EXISTS admin_emails(email TEXT PRIMARY KEY);
 `)
+const SESSION_DAYS=30,FAIL_WINDOW=15*60000,IP_LIMIT=10,LOGIN_LIMIT=30
 const KEEP_SNAPSHOTS=25,SNAPSHOT_GAP=5*60000
 const purge=()=>transaction(()=>{
   const now=Date.now()
   db.prepare('DELETE FROM pieces WHERE id IN (SELECT id FROM uploads WHERE expires<=?)').run(now)
   db.prepare('DELETE FROM uploads WHERE expires<=?').run(now)
   db.prepare('DELETE FROM photos WHERE hash NOT IN (SELECT photo FROM snapshots WHERE photo IS NOT NULL)').run()
+  db.prepare('DELETE FROM sessions WHERE expires<=?').run(now)
+  db.prepare('DELETE FROM login_failures WHERE at<=?').run(now-4*FAIL_WINDOW)
 })
 purge()
 
 const hash=s=>createHash('sha256').update(s).digest()
 
 const local=!STAFF_PASSWORD&&!ADMIN_PASSWORD
-function identify(req){
-  if(local)return 'admin'
-  const token=Buffer.from((req.headers.authorization||'').slice(6),'base64').toString()
-  const login=token.split(':')[0]
+// Password check shared by HTTP Basic (API clients such as MCP) and the sign-in page.
+function checkPassword(login,password){
+  const token=login+':'+password
   if(login==='admin'&&ADMIN_PASSWORD&&timingSafeEqual(hash(token),hash('admin:'+ADMIN_PASSWORD)))return login
   if(login==='staff'&&STAFF_PASSWORD&&timingSafeEqual(hash(token),hash('staff:'+STAFF_PASSWORD)))return login
   const row=db.prepare('SELECT secret FROM team WHERE login=? AND active=1').get(login)
-  if(row&&timingSafeEqual(hash(token),Buffer.from(row.secret,'hex'))){seen(login);return login}
+  if(row&&timingSafeEqual(hash(token),Buffer.from(row.secret,'hex')))return login
+}
+// Lockout: at most 10 failed attempts per address and 30 per username every 15 minutes.
+function locked(ip,login){
+  const since=Date.now()-FAIL_WINDOW
+  return db.prepare('SELECT COUNT(*) n FROM login_failures WHERE ip=? AND at>?').get(ip,since).n>=IP_LIMIT||
+    db.prepare('SELECT COUNT(*) n FROM login_failures WHERE login=? AND at>?').get(login,since).n>=LOGIN_LIMIT
+}
+function signIn(login,password,ip){
+  login=String(login||'').trim().toLowerCase().slice(0,40)
+  if(locked(ip,login))return {error:'locked'}
+  const user=checkPassword(login,String(password||''))
+  if(!user){
+    db.prepare('INSERT INTO login_failures(ip,login,at) VALUES(?,?,?)').run(ip,login,Date.now())
+    return {error:'invalid'}
+  }
+  return {user}
+}
+function active(login){
+  return login==='admin'||(login==='staff'&&!!STAFF_PASSWORD)||!!db.prepare('SELECT login FROM team WHERE login=? AND active=1').get(login)
+}
+function createSession(login){
+  const token=randomBytes(32).toString('base64url'),now=Date.now()
+  db.prepare('INSERT INTO sessions VALUES(?,?,?,?)').run(hash(token).toString('hex'),login,now,now+SESSION_DAYS*86400000)
+  if(login!=='admin'&&login!=='staff')seen(login)
+  return {token,maxAge:SESSION_DAYS*86400}
+}
+function endSession(token){if(token)db.prepare('DELETE FROM sessions WHERE token=?').run(hash(token).toString('hex'))}
+function cookie(req,name){
+  for(const part of String(req.headers.cookie||'').split(';')){
+    const i=part.indexOf('=')
+    if(i>0&&part.slice(0,i).trim()===name)return decodeURIComponent(part.slice(i+1).trim())
+  }
+}
+// Google sign-in: admin emails sign in as admin, other emails must belong to an active team member.
+function googleUser(email){
+  email=String(email).toLowerCase()
+  if(db.prepare('SELECT email FROM admin_emails WHERE email=?').get(email))return 'admin'
+  const row=db.prepare('SELECT t.login FROM team t JOIN team_profile p USING(login) WHERE p.email=? AND t.active=1').get(email)
+  return row?.login
+}
+function identify(req){
+  if(local)return 'admin'
+  const session=cookie(req,'neatcv_session')
+  if(session){
+    const row=db.prepare('SELECT login FROM sessions WHERE token=? AND expires>?').get(hash(session).toString('hex'),Date.now())
+    if(row&&active(row.login)){
+      if(row.login!=='admin'&&row.login!=='staff')seen(row.login)
+      return row.login
+    }
+  }
+  const header=req.headers.authorization||''
+  if(!header.startsWith('Basic '))return
+  const token=Buffer.from(header.slice(6),'base64').toString()
+  const i=token.indexOf(':')
+  const result=signIn(token.slice(0,i),token.slice(i+1),req.socket?.remoteAddress||'unknown')
+  if(result.user&&result.user!=='admin'&&result.user!=='staff')seen(result.user)
+  return result.user
 }
 function seen(login){
   const now=Date.now()
@@ -99,6 +161,7 @@ function backup(){
     team:db.prepare('SELECT login,name,secret,active FROM team ORDER BY login').all(),
     profiles:db.prepare('SELECT login,email,last_seen FROM team_profile ORDER BY login').all(),
     settings:settings(),
+    adminEmails:db.prepare('SELECT email FROM admin_emails ORDER BY email').all().map(r=>r.email),
     usage:db.prepare('SELECT at,cv,provider,model,task,fallback,outcome,input,cached,output,cost FROM ai_usage ORDER BY id').all()}
 }
 const backupSchema=z.object({
@@ -106,6 +169,7 @@ const backupSchema=z.object({
   orders:z.array(z.object({id:z.number().int().positive(),info:z.object({name:z.string(),phone:z.string(),design:z.string(),status:z.string(),version:z.number(),history:z.array(z.any())}).passthrough(),cv:documentSchema.nullable()})),
   team:z.array(z.object({login:z.string().regex(/^[a-z][a-z0-9_-]{2,29}$/),name:z.string().max(80),secret:z.string().regex(/^[0-9a-f]{64}$/),active:z.number().int()})),
   profiles:z.array(z.object({login:z.string(),email:z.string().nullable(),last_seen:z.number().nullable()})).default([]),
+  adminEmails:z.array(z.email()).default([]),
   settings:z.object({phone:z.string(),visible:z.array(z.enum(designs)).min(1),requests:z.boolean(),uploads:z.boolean().default(false)}),
   usage:z.array(z.object({at:z.number(),cv:z.string().nullable(),provider:z.string(),model:z.string(),task:z.string(),fallback:z.number(),outcome:z.string(),
     input:z.number().nullable(),cached:z.number().nullable(),output:z.number().nullable(),cost:z.number().nullable()})).default([])
@@ -113,7 +177,8 @@ const backupSchema=z.object({
 function restore(input){
   const b=backupSchema.parse(input)
   transaction(()=>{
-    for(const table of ['orders','team','team_profile','settings','ai_usage','snapshots','photos','pieces','uploads'])db.prepare('DELETE FROM '+table).run()
+    for(const table of ['orders','team','team_profile','settings','ai_usage','snapshots','photos','pieces','uploads','admin_emails'])db.prepare('DELETE FROM '+table).run()
+    for(const e of b.adminEmails)db.prepare('INSERT INTO admin_emails VALUES(?)').run(e)
     for(const o of b.orders)db.prepare('INSERT INTO orders(id,info,cv) VALUES(?,?,?)').run(o.id,JSON.stringify({...o.info,expires:undefined}),o.cv?JSON.stringify(o.cv):null)
     for(const t of b.team)db.prepare('INSERT INTO team VALUES(?,?,?,?)').run(t.login,t.name,t.secret,t.active?1:0)
     for(const p of b.profiles)db.prepare('INSERT INTO team_profile VALUES(?,?,?)').run(p.login,p.email,p.last_seen)
@@ -158,12 +223,21 @@ function handle(path,data,user,req,send){
     const rows=admin?db.prepare('SELECT id,info FROM orders ORDER BY id DESC').all():
       db.prepare("SELECT id,info FROM orders WHERE json_extract(info,'$.owner')=? AND json_extract(info,'$.archived')=0 ORDER BY id DESC").all(user)
     const team=db.prepare('SELECT t.login,t.name,t.active,p.email,p.last_seen lastSeen FROM team t LEFT JOIN team_profile p USING(login) ORDER BY t.name').all()
-    return json({user,local,orders:rows.map(unpack),team:admin?team:team.filter(t=>t.login===user),settings:admin?settings():undefined})
+    return json({user,local,orders:rows.map(unpack),team:admin?team:team.filter(t=>t.login===user),settings:admin?settings():undefined,
+      adminEmails:admin?db.prepare('SELECT email FROM admin_emails ORDER BY email').all().map(r=>r.email):undefined})
   }
   if(path==='/api/settings'&&admin){
     const prefs=z.object({phone:z.union([phone,z.literal('')]),visible:z.array(z.enum(designs)).min(1).max(10),requests:z.boolean(),uploads:z.boolean().default(false)}).parse(data)
     db.prepare('INSERT OR REPLACE INTO settings VALUES(1,?)').run(JSON.stringify(prefs))
     return json(prefs)
+  }
+  if(path==='/api/access'&&admin){
+    const emails=z.array(z.email().max(200)).max(20).parse((data.emails||[]).map(e=>String(e).trim().toLowerCase()).filter(Boolean))
+    transaction(()=>{
+      db.prepare('DELETE FROM admin_emails').run()
+      for(const e of new Set(emails))db.prepare('INSERT INTO admin_emails VALUES(?)').run(e)
+    })
+    return json({emails:[...new Set(emails)]})
   }
   if(path==='/api/backup'&&admin)return json(backup())
   if(path==='/api/restore'&&admin){
@@ -181,6 +255,7 @@ function handle(path,data,user,req,send){
       db.prepare('INSERT INTO team_profile(login,email) VALUES(?,?) ON CONFLICT(login) DO UPDATE SET email=excluded.email').run(login,email||null)
       return true
     }
+    if(['toggle','reset','delete'].includes(data.action)&&found)db.prepare('DELETE FROM sessions WHERE login=?').run(login)
     if(data.action==='toggle'&&found){
       db.prepare('UPDATE team SET active=1-active WHERE login=?').run(login)
       return json({})
@@ -320,5 +395,5 @@ function usageReport(){
   }
 }
 
-return {identify,local,sourceFor,settings,handle,purge,usageKey,recordUsage,usageReport,backup}
+return {identify,local,sourceFor,settings,handle,purge,usageKey,recordUsage,usageReport,backup,signIn,createSession,endSession,cookie,googleUser}
 }

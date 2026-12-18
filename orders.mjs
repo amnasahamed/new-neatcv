@@ -12,6 +12,7 @@ function transaction(fn){
   try{const result=fn();db.exec('COMMIT');return result}
   catch(error){db.exec('ROLLBACK');throw error}
 }
-export const {identify,local,sourceFor,settings,handle,purge,usageKey,recordUsage,usageReport}=createOrders(db,process.env,transaction)
+export const core=createOrders(db,process.env,transaction)
+export const {identify,local,sourceFor,settings,handle,purge,usageKey,recordUsage,usageReport}=core
 export {dir as dataDir}
 setInterval(purge,3600000).unref()

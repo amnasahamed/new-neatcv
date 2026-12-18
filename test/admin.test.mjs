@@ -14,7 +14,7 @@ test('admin and assigned staff, customer upload, AI provider boundaries and revi
  const url='http://127.0.0.1:'+env.PORT
  const admin='admin:testing'
  const post=(path,data={},auth=admin)=>fetch(url+'/api/'+path,{method:'POST',headers:{'x-neatcv':'studio','content-type':'application/json',authorization:'Basic '+Buffer.from(auth).toString('base64')},body:JSON.stringify(data)})
- assert.equal((await fetch(url+'/admin')).status,401)
+ assert.equal((await fetch(url+'/admin',{redirect:'manual'})).status,303)
  const {password}=await (await post('team',{action:'add',name:'Test Staff',login:'editor'})).json()
  const staff='editor:'+password
  assert.equal((await post('ai-config',{action:'test'},staff)).status,403)
@@ -34,8 +34,8 @@ test('admin and assigned staff, customer upload, AI provider boundaries and revi
  t.after(()=>browser.close())
  const mobile={viewport:{width:390,height:844},isMobile:true,hasTouch:true}
  const guest=await browser.newPage(mobile)
- const p=await browser.newPage({...mobile,httpCredentials:{username:'editor',password}})
- const a=await browser.newPage({...mobile,httpCredentials:{username:'admin',password:'testing'}})
+ const p=await browser.newPage({...mobile,extraHTTPHeaders:{authorization:'Basic '+Buffer.from('editor:'+password).toString('base64')}})
+ const a=await browser.newPage({...mobile,extraHTTPHeaders:{authorization:'Basic '+Buffer.from('admin:'+'testing').toString('base64')}})
  const errors=[]
  for(const page of [p,a,guest]){
    page.setDefaultTimeout(4500)
