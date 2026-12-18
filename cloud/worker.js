@@ -148,7 +148,8 @@ export class Studio extends DurableObject {
 }
 export default {
   async fetch(request,env,ctx){
-    if(!env.ADMIN_PASSWORD||env.ADMIN_PASSWORD.length<16||!(/^[0-9a-f]{64}$/i.test(env.DATA_KEY||'')))return send(503,'Studio setup incomplete.')
+    if(!env.ADMIN_PASSWORD||env.ADMIN_PASSWORD.length<4)return send(503,'Studio setup incomplete: ADMIN_PASSWORD must be at least 4 characters.')
+    if(!(/^[0-9a-f]{64}$/i.test(env.DATA_KEY||'')))return send(503,'Studio setup incomplete: DATA_KEY must be 64 hex characters (0-9, a-f).')
     const path=new URL(request.url).pathname
     if(path==='/favicon.ico')return new Response(null,{status:204})
     const studio=ctx.exports.Studio.getByName('neatcv')
