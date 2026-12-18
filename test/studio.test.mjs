@@ -13,6 +13,12 @@ test('text is escaped and portal layout omits portrait',()=>{
  const html=render({...blank(),name:'<script>',design:'Copper',portal:true,photo:'data:image/jpeg;base64,AAA'},'')
  assert.ok(html.includes('&lt;script&gt;')&&html.includes('class="a5"')&&!html.includes('<img'))
 })
+async function signIn(page,url,username,password){
+ await page.goto(url+'/login')
+ await page.fill('[name=username]',username)
+ await page.fill('[name=password]',password)
+ await Promise.all([page.waitForURL(u=>!u.pathname.startsWith('/login')),page.click('form button')])
+}
 test('staff, MCP, mobile review, editing, reload and PDF', {timeout:90000},async t=>{
  const dir=await mkdtemp(join(tmpdir(),'neat-test-'))
  const env={...process.env,NEATCV_INBOX:dir,NEATCV_DATA:dir,STAFF_PASSWORD:'testing',PORT:'39872'}
@@ -31,7 +37,8 @@ test('staff, MCP, mobile review, editing, reload and PDF', {timeout:90000},async
  const code=result.content[0].text.match(/[a-f0-9]{16}/)[0]
  const browser=await chromium.launch({channel:'chrome'})
  t.after(()=>browser.close())
- const p=await browser.newPage({extraHTTPHeaders:{authorization:'Basic '+Buffer.from('staff:'+'testing').toString('base64')},viewport:{width:375,height:667},isMobile:true,hasTouch:true})
+ const p=await (await browser.newContext({viewport:{width:375,height:667},isMobile:true,hasTouch:true})).newPage()
+ await signIn(p,url,'staff','testing')
  p.setDefaultTimeout(6000)
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))

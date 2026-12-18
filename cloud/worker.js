@@ -122,7 +122,7 @@ export class Studio extends DurableObject {
       for(const [k,v] of Object.entries(result.headers))for(const item of [v].flat())headers.append(k,item)
       return new Response(result.body||null,{status:result.status,headers})
     }
-    const user=this.orders.identify(client)
+    const user=this.orders.identify(client,path.startsWith('/api/'))
     if(path!=='/api/request'&&(!user||(path==='/admin'&&user!=='admin'))){
       if(path.startsWith('/api/'))return send(401,'Sign-in required')
       const url=new URL(req.url)

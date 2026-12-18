@@ -40,7 +40,7 @@ http.createServer(async(req,res)=>{
     if(result){res.writeHead(result.status,result.headers);return res.end(result.body)}
     return send(404,'Not found')
   }
-  const user=identify(req)
+  const user=identify(req,path.startsWith('/api/'))
   if(path!=='/api/request'&&(!user||(path.startsWith('/admin')&&user!=='admin'))){
     if(path.startsWith('/api/'))return send(401,'Sign-in required')
     res.writeHead(303,{Location:user?'/jobs':'/login?next='+encodeURIComponent(req.url)})

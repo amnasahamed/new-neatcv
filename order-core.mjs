@@ -18,7 +18,17 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, login TEXT, created INTEGER, expires INTEGER);
  CREATE TABLE IF NOT EXISTS login_failures(id INTEGER PRIMARY KEY, ip TEXT, login TEXT, at INTEGER);
  CREATE TABLE IF NOT EXISTS admin_emails(email TEXT PRIMARY KEY);
+ CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 `)
+// Changing ADMIN_PASSWORD signs out every admin session.
+{
+  const fingerprint=createHash('sha256').update('neatcv-admin:'+(ADMIN_PASSWORD||'')).digest('hex')
+  const stored=db.prepare("SELECT value FROM meta WHERE key='admin_password'").get()
+  if(stored?.value!==fingerprint){
+    if(stored)db.prepare("DELETE FROM sessions WHERE login='admin'").run()
+    db.prepare("INSERT OR REPLACE INTO meta VALUES('admin_password',?)").run(fingerprint)
+  }
+}
 const SESSION_DAYS=30,FAIL_WINDOW=15*60000,IP_LIMIT=10,LOGIN_LIMIT=30
 const KEEP_SNAPSHOTS=25,SNAPSHOT_GAP=5*60000
 const purge=()=>transaction(()=>{
@@ -81,7 +91,9 @@ function googleUser(email){
   const row=db.prepare('SELECT t.login FROM team t JOIN team_profile p USING(login) WHERE p.email=? AND t.active=1').get(email)
   return row?.login
 }
-function identify(req){
+// Pages use the session cookie only. HTTP Basic is accepted for /api/ calls (for example the MCP tool),
+// so a browser that cached old popup credentials cannot bypass Sign out or the sign-in page.
+function identify(req,allowBasic=false){
   if(local)return 'admin'
   const session=cookie(req,'neatcv_session')
   if(session){
@@ -92,7 +104,7 @@ function identify(req){
     }
   }
   const header=req.headers.authorization||''
-  if(!header.startsWith('Basic '))return
+  if(!allowBasic||!header.startsWith('Basic '))return
   const token=Buffer.from(header.slice(6),'base64').toString()
   const i=token.indexOf(':')
   const result=signIn(token.slice(0,i),token.slice(i+1),req.socket?.remoteAddress||'unknown')

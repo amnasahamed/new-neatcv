@@ -5,6 +5,12 @@ import {mkdtemp,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {chromium} from 'playwright-core'
+async function signIn(page,url,username,password){
+ await page.goto(url+'/login')
+ await page.fill('[name=username]',username)
+ await page.fill('[name=password]',password)
+ await Promise.all([page.waitForURL(u=>!u.pathname.startsWith('/login')),page.click('form button')])
+}
 test('admin and assigned staff, customer upload, AI provider boundaries and review', {timeout:45000},async t=>{
  const dir=await mkdtemp(join(tmpdir(),'neat-admin-'))
  const env={...process.env,NEATCV_DATA:dir,NEATCV_INBOX:dir,ADMIN_PASSWORD:'testing',PORT:'39873'}
@@ -34,8 +40,10 @@ test('admin and assigned staff, customer upload, AI provider boundaries and revi
  t.after(()=>browser.close())
  const mobile={viewport:{width:390,height:844},isMobile:true,hasTouch:true}
  const guest=await browser.newPage(mobile)
- const p=await browser.newPage({...mobile,extraHTTPHeaders:{authorization:'Basic '+Buffer.from('editor:'+password).toString('base64')}})
- const a=await browser.newPage({...mobile,extraHTTPHeaders:{authorization:'Basic '+Buffer.from('admin:'+'testing').toString('base64')}})
+ const p=await (await browser.newContext(mobile)).newPage()
+ const a=await (await browser.newContext(mobile)).newPage()
+ await signIn(p,url,'editor',password)
+ await signIn(a,url,'admin','testing')
  const errors=[]
  for(const page of [p,a,guest]){
    page.setDefaultTimeout(4500)

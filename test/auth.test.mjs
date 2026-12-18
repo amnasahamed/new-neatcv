@@ -44,6 +44,9 @@ test('sign-in page, sessions, lockout, sign-out and Google sign-in', {timeout:30
  assert.equal((await get('/admin',cookie)).status,200)
  assert.equal((await api('orders',cookie)).status,200)
  assert.equal((await get('/login',cookie)).headers.get('location'),'/admin')
+ const cachedBasic={redirect:'manual',headers:{authorization:'Basic '+Buffer.from('admin:1234').toString('base64')}}
+ assert.equal((await fetch(url+'/admin',cachedBasic)).headers.get('location'),'/login?next=%2Fadmin')
+ assert.equal((await fetch(url+'/login',cachedBasic)).status,200)
 
  // Google: staff email and admin email both sign in; unknown accounts are refused.
  const {password}=await (await api('team',cookie,{action:'add',login:'gstaff',name:'Google Staff',email:'Staff@Example.com'})).json()
@@ -86,4 +89,20 @@ test('sign-in page, sessions, lockout, sign-out and Google sign-in', {timeout:30
  const basic=await fetch(url+'/api/orders',{method:'POST',headers:{authorization:'Basic '+Buffer.from('admin:1234').toString('base64'),'x-neatcv':'studio','content-type':'application/json'},body:'{}'})
  assert.equal(basic.status,401)
  assert.ok(password)
+})
+
+test('changing ADMIN_PASSWORD signs out admin sessions only',async()=>{
+ const {DatabaseSync}=await import('node:sqlite')
+ const {createOrders}=await import('../order-core.mjs')
+ const db=new DatabaseSync(':memory:')
+ const tx=fn=>fn()
+ const req=token=>({headers:{cookie:'neatcv_session='+token},socket:{remoteAddress:'x'}})
+ const first=createOrders(db,{ADMIN_PASSWORD:'1234'},tx)
+ const admin=first.createSession('admin').token
+ db.prepare("INSERT INTO team VALUES('worker','Worker','00',1)").run()
+ const staff=first.createSession('worker').token
+ assert.equal(createOrders(db,{ADMIN_PASSWORD:'1234'},tx).identify(req(admin)),'admin')
+ const changed=createOrders(db,{ADMIN_PASSWORD:'a-much-longer-password'},tx)
+ assert.equal(changed.identify(req(admin)),undefined)
+ assert.equal(changed.identify(req(staff)),'worker')
 })

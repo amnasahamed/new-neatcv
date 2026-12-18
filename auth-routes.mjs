@@ -15,6 +15,8 @@ const b64url=buf=>Buffer.from(buf).toString('base64url')
 export function safeNext(next,user){
   const path=typeof next==='string'&&/^\/(admin|jobs|create)(?:[/?#]|$)/.test(next)?next:''
   if(user==='admin')return path||'/admin'
+  // The legacy shared staff login only has the studio, not orders.
+  if(user==='staff')return path.startsWith('/create')?path:'/create'
   return path&&!path.startsWith('/admin')?path:'/jobs'
 }
 function cookie(name,value,maxAge,secure){
