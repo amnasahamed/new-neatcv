@@ -14,6 +14,7 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS snapshots(id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER, at INTEGER, actor TEXT, label TEXT, photo TEXT, cv TEXT);
  CREATE INDEX IF NOT EXISTS snapshots_order ON snapshots(order_id,id);
  CREATE TABLE IF NOT EXISTS photos(hash TEXT PRIMARY KEY, data TEXT);
+ CREATE TABLE IF NOT EXISTS team_profile(login TEXT PRIMARY KEY, email TEXT UNIQUE, last_seen INTEGER);
 `)
 const KEEP_SNAPSHOTS=25,SNAPSHOT_GAP=5*60000
 const purge=()=>transaction(()=>{
@@ -34,7 +35,11 @@ function identify(req){
   if(login==='admin'&&ADMIN_PASSWORD&&timingSafeEqual(hash(token),hash('admin:'+ADMIN_PASSWORD)))return login
   if(login==='staff'&&STAFF_PASSWORD&&timingSafeEqual(hash(token),hash('staff:'+STAFF_PASSWORD)))return login
   const row=db.prepare('SELECT secret FROM team WHERE login=? AND active=1').get(login)
-  if(row&&timingSafeEqual(hash(token),Buffer.from(row.secret,'hex')))return login
+  if(row&&timingSafeEqual(hash(token),Buffer.from(row.secret,'hex'))){seen(login);return login}
+}
+function seen(login){
+  const now=Date.now()
+  db.prepare('INSERT INTO team_profile(login,last_seen) VALUES(?,?) ON CONFLICT(login) DO UPDATE SET last_seen=excluded.last_seen WHERE coalesce(last_seen,0)<?').run(login,now,now-3600000)
 }
 function settings(){
   const row=db.prepare('SELECT data FROM settings WHERE id=1').get()
@@ -121,7 +126,7 @@ function handle(path,data,user,req,send){
   if(path==='/api/orders'){
     const rows=admin?db.prepare('SELECT id,info FROM orders ORDER BY id DESC').all():
       db.prepare("SELECT id,info FROM orders WHERE json_extract(info,'$.owner')=? AND json_extract(info,'$.archived')=0 ORDER BY id DESC").all(user)
-    const team=db.prepare('SELECT login,name,active FROM team ORDER BY name').all()
+    const team=db.prepare('SELECT t.login,t.name,t.active,p.email,p.last_seen lastSeen FROM team t LEFT JOIN team_profile p USING(login) ORDER BY t.name').all()
     return json({user,local,orders:rows.map(unpack),team:admin?team:team.filter(t=>t.login===user),settings:admin?settings():undefined})
   }
   if(path==='/api/settings'&&admin){
@@ -133,15 +138,44 @@ function handle(path,data,user,req,send){
     const login=z.string().regex(/^[a-z][a-z0-9_-]{2,29}$/).parse(data.login)
     if(['admin','staff'].includes(login))return send(400,'Choose another username.')
     const found=db.prepare('SELECT login FROM team WHERE login=?').get(login)
+    const email=z.union([z.literal(''),z.email().max(200)]).default('').parse((data.email||'').trim().toLowerCase())
+    const setEmail=()=>{
+      if(email&&db.prepare('SELECT login FROM team_profile WHERE email=? AND login<>?').get(email,login))return false
+      db.prepare('INSERT INTO team_profile(login,email) VALUES(?,?) ON CONFLICT(login) DO UPDATE SET email=excluded.email').run(login,email||null)
+      return true
+    }
     if(data.action==='toggle'&&found){
       db.prepare('UPDATE team SET active=1-active WHERE login=?').run(login)
+      return json({})
+    }
+    if(data.action==='edit'&&found){
+      const name=z.string().trim().min(1).max(80).parse(data.name)
+      return transaction(()=>{
+        if(!setEmail())return send(400,'Another team member already uses this email.')
+        db.prepare('UPDATE team SET name=? WHERE login=?').run(name,login)
+        return json({})
+      })
+    }
+    if(data.action==='delete'&&found){
+      const open=db.prepare("SELECT COUNT(*) n FROM orders WHERE json_extract(info,'$.owner')=? AND json_extract(info,'$.archived')=0 AND json_extract(info,'$.status') NOT IN ('Delivered','Cancelled')").get(login).n
+      if(open)return send(400,'Reassign this person’s '+open+' open order'+(open===1?'':'s')+' first.')
+      transaction(()=>{
+        db.prepare('DELETE FROM team WHERE login=?').run(login)
+        db.prepare('DELETE FROM team_profile WHERE login=?').run(login)
+      })
       return json({})
     }
     const password=randomBytes(18).toString('base64url')
     const secret=hash(login+':'+password).toString('hex')
     if(data.action==='reset'&&found)db.prepare('UPDATE team SET secret=? WHERE login=?').run(secret,login)
     else if(data.action==='add'&&!found){
-      db.prepare('INSERT INTO team VALUES(?,?,?,1)').run(login,z.string().trim().min(1).max(80).parse(data.name),secret)
+      const name=z.string().trim().min(1).max(80).parse(data.name)
+      const added=transaction(()=>{
+        if(!setEmail())return false
+        db.prepare('INSERT INTO team VALUES(?,?,?,1)').run(login,name,secret)
+        return true
+      })
+      if(!added)return send(400,'Another team member already uses this email.')
     }else return send(400,'Username unavailable.')
     return json({password})
   }

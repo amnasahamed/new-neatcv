@@ -131,7 +131,17 @@ test('admin and assigned staff, customer upload, AI provider boundaries and revi
  assert.equal(job.order.history.filter(h=>h.event==='CV autosaved').length,1)
  assert.equal((await post('remove-source',{id:1,version:3})).status,200)
  assert.equal((await post('extract',{orderSource:1},staff)).status,404)
+ assert.equal((await post('team',{action:'add',login:'second',name:'Second',email:'dup@example.com'})).status,200)
+ assert.equal((await post('team',{action:'edit',login:'editor',name:'Renamed Staff',email:'DUP@example.com'})).status,400)
+ assert.equal((await post('team',{action:'edit',login:'editor',name:'Renamed Staff',email:'editor@example.com'})).status,200)
+ const people=(await (await post('orders')).json()).team
+ assert.deepEqual(people.map(t=>[t.login,t.name,t.email,!!t.lastSeen]),[['editor','Renamed Staff','editor@example.com',true],['second','Second','dup@example.com',false]])
+ assert.equal((await post('team',{action:'delete',login:'second'})).status,200)
+ assert.equal((await post('team',{action:'delete',login:'editor'})).status,400)
  await post('team',{action:'toggle',login:'editor'})
  assert.equal((await post('orders',{},staff)).status,401)
+ const latest=(await (await post('job',{id:1})).json()).order
+ assert.equal((await post('order',{...latest,status:'Delivered'})).status,200)
+ assert.equal((await post('team',{action:'delete',login:'editor'})).status,200)
  assert.deepEqual(errors,[])
 })

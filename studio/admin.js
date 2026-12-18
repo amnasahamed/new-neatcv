@@ -31,7 +31,7 @@ function button(text,fn){
 function opts(select,items){
   select.replaceChildren(...items.map(x=>Array.isArray(x)?new Option(x[1],x[0]):new Option(x,x)))
 }
-const who=login=>team.find(t=>t.login===login)?.name||'Unassigned'
+const who=login=>login?team.find(t=>t.login===login)?.name||login+' (removed)':'Unassigned'
 const done=o=>['Delivered','Cancelled'].includes(o.status)
 const date=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
 const late=o=>!done(o)&&o.due&&new Date(o.due+'T23:59:59')<new Date()
@@ -183,9 +183,9 @@ function insights(){
     $('insights').append(panel)
   }
 }
-async function account(action,login,name){
-  if(action!=='add'&&!confirm((action==='reset'?'Replace the password for ':'Change account access for ')+login+'?'))return
-  const result=await api('team',{action,login,name})
+async function account(action,login,name,email){
+  if(['reset','toggle'].includes(action)&&!confirm((action==='reset'?'Replace the password for ':'Change account access for ')+login+'?'))return
+  const result=await api('team',{action,login,name,email})
   await load()
   $('member').reset()
   if(result.password){
@@ -195,8 +195,31 @@ async function account(action,login,name){
 }
 $('member').onsubmit=e=>{
   e.preventDefault()
-  const {name,login}=Object.fromEntries(new FormData(e.target))
-  account('add',login,name)
+  const {name,login,email}=Object.fromEntries(new FormData(e.target))
+  account('add',login,name,email)
+}
+let editing
+function editMember(t){
+  editing=t
+  $('memberTitle').textContent='Edit '+t.login
+  $('memberName').value=t.name
+  $('memberEmail').value=t.email||''
+  const open=orders.filter(o=>o.owner===t.login&&!done(o)&&!o.archived).length
+  $('memberDelete').disabled=!!open
+  $('memberOpen').textContent=open?'Reassign their '+open+' open order'+(open===1?'':'s')+' before deleting this account.':'Deleting removes this login. Past orders keep their history.'
+  $('memberDialog').showModal()
+}
+$('memberForm').onsubmit=async e=>{
+  e.preventDefault()
+  await account('edit',editing.login,$('memberName').value,$('memberEmail').value)
+  $('memberDialog').close()
+  msg('Team member updated')
+}
+$('memberDelete').onclick=async()=>{
+  if(!confirm('Delete the account '+editing.login+'? This cannot be undone.'))return
+  await account('delete',editing.login)
+  $('memberDialog').close()
+  msg('Account deleted')
 }
 function manage(){
   $('people').replaceChildren()
@@ -204,7 +227,9 @@ function manage(){
   for(const t of team){
     const box=el('div',undefined,'person')
     const n=orders.filter(o=>o.owner===t.login&&!done(o)&&!o.archived).length
-    box.append(el('b',t.name),el('small',t.login+' · '+n+' open · '+(t.active?'Active':'Disabled')),button('Reset password',()=>account('reset',t.login)),button(t.active?'Disable':'Enable',()=>account('toggle',t.login)))
+    const seen=t.lastSeen?'Last signed in '+date(t.lastSeen):'Never signed in'
+    box.append(el('b',t.name),el('small',t.login+(t.email?' · '+t.email:'')+' · '+n+' open · '+(t.active?'Active':'Disabled')+' · '+seen),
+      button('Edit',()=>editMember(t)),button('Reset password',()=>account('reset',t.login)),button(t.active?'Disable':'Enable',()=>account('toggle',t.login)))
     $('people').append(box)
   }
   $('phone').value=prefs.phone
