@@ -1,0 +1,29 @@
+{
+  "name": "neatcv-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "mcp": "node mcp.mjs",
+    "test": "node --test test/*.test.mjs",
+    "cf:dev": "cf dev",
+    "cf:check": "cf deploy --dry-run",
+    "cf:deploy": "cf deploy",
+    "cf:setup": "node cloud/setup.mjs",
+    "cf:smoke": "node test/cloud-smoke.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "playwright-core": "^1.66.1",
+    "saxes": "^6.0.0",
+    "yauzl": "^3.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/puppeteer": "^3.0.0",
+    "@cloudflare/vite-plugin": "^2.2.0",
+    "cf": "^1.2.0",
+    "esbuild": "^0.28.2",
+    "vite": "^8.4.4"
+  }
+}

@@ -1,0 +1,48 @@
+# Host NeatCV on Cloudflare
+
+Use the full Workers project. Uploading index.html alone only provides the offline gallery. The production Worker is named `neatcv-studio` in cloudflare.config.ts. Change that name before first deployment if the account already has a Worker with that name.
+
+## First deployment
+
+Use Node.js 24 or later on your computer. In the project directory, run these commands.
+
+```sh
+npm ci
+npm run cf:check
+npm run cf:setup
+```
+
+The check builds the app without publishing. Setup creates a private, git-ignored file named `cloudflare.secrets.json` without overwriting an existing file. Save both values in a password manager. The username is **admin** and the password is the ADMIN_PASSWORD value. DATA_KEY is the 32-byte encryption key encoded as 64 hex characters. Keep it stable across deployments. Changing it makes the existing AI configuration unreadable.
+
+Before publishing, replace the sample portraits embedded in index.html with approved images or remove those examples. Verify the site is intended for public access. Use the following commands when ready to publish to your own Cloudflare account.
+
+```sh
+npx cf auth login
+npm run cf:deploy -- --secrets-file cloudflare.secrets.json
+```
+
+Confirm the account and Worker name in the CLI. Use the HTTPS URL it prints. Keep the secrets file private. Do not upload the project folder as static assets. Future deployments can use the same deployment command and secrets file. For a custom domain, add it to the Worker under Settings → Domains & Routes.
+
+## Launch checklist
+
+- Open /admin in a private browser window. Check that it requires authentication. Use Team to generate separate staff logins for /jobs. The cloud version never enables local admin bypass.
+- In /admin#settings configure WhatsApp, gallery visibility, callbacks and optional uploads. Enter a provider key and select models again. Test with a fictional CV. Enable uploads only after reviewing customer consent and retention.
+- Submit a test callback, assign the order, open the CV on a phone, save it, reopen it and download a PDF. Browser Run needs to be available on your account. Files → Print CV is the manual fallback.
+- Set appropriate rate limits on login attempts and /api/request. Check the Workers, Durable Objects and Browser Run usage limits for your plan. Do not expose the local dev server or enable public access to the data directory.
+- The deployment starts with new storage. Existing local orders, team passwords, uploads and provider settings are not transferred. To move a CV, save its editable JSON in the old editor and open it from Files in the hosted editor. Save to the assigned order.
+
+## Architecture and data
+
+The Worker serves a single gallery asset, injects current settings and protects /admin, /jobs, /create and their APIs. A single SQLite-backed Durable Object stores the studio's orders, attachments, staff accounts, AI settings and usage records. Uploads are split into chunks. New uploads expire after seven days and hosted MCP drafts after 24 hours. An alarm cleans up expired data hourly. Saved CVs and order history persist separately. This layout targets one business with a shared queue.
+
+The application encrypts the saved AI credential with DATA_KEY. Customer records and CVs are accessible to the application in its database. Keep account access restricted and set a retention policy. Verify restore procedures before relying on the cloud store for live operations.
+
+## Optional MCP connection
+
+The stdio MCP tool still runs on the staff computer. In the MCP client’s private environment set NEATCV_URL to the deployed HTTPS origin and NEATCV_AUTH to a dedicated staff account in the format username:password. Keep credentials out of source control. The prepare_cv tool then creates a private review code through /api/submit. Use that code in /create → MCP import. Without NEATCV_URL the tool uses the original local inbox.
+
+## Local Workers simulation
+
+Run `npm run cf:setup -- --local` to create a separate .dev.vars file and `npm run cf:dev` to start the simulator. Use its local URL, normally http://127.0.0.1:5173. Use separate test credentials and fictional records. With a disposable instance on port 5173, `npm run cf:smoke` creates test orders and a disabled staff account. It temporarily changes the simulated gallery settings. The original Node version remains available via `npm start` on port 3000.
+
+See the [Cloudflare CLI deployment guide](https://developers.cloudflare.com/cf/get-started/first-worker/), [Durable Object storage](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) and [Browser Run](https://developers.cloudflare.com/browser-rendering/puppeteer/).

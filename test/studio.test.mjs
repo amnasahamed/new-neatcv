@@ -1,0 +1,70 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {mkdtemp,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {Client} from '@modelcontextprotocol/sdk/client/index.js'
+import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
+import {chromium} from 'playwright-core'
+import {blank,designs,render} from '../studio/render.js'
+
+test('text is escaped and portal layout omits portrait',()=>{
+ const html=render({...blank(),name:'<script>',design:'Copper',portal:true,photo:'data:image/jpeg;base64,AAA'},'')
+ assert.ok(html.includes('&lt;script&gt;')&&html.includes('class="a5"')&&!html.includes('<img'))
+})
+test('staff, MCP, mobile review, editing, reload and PDF', {timeout:90000},async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'neat-test-'))
+ const env={...process.env,NEATCV_INBOX:dir,NEATCV_DATA:dir,STAFF_PASSWORD:'testing',PORT:'39872'}
+ const server=spawn(process.execPath,['server.mjs'],{env,stdio:['ignore','pipe','inherit']})
+ t.after(async()=>{server.kill('SIGKILL');await rm(dir,{recursive:true,force:true})})
+ await new Promise((resolve,reject)=>{server.stdout.once('data',resolve);server.once('error',reject);server.once('exit',reject)})
+ const url='http://127.0.0.1:'+env.PORT
+ assert.equal((await fetch(url+'/create')).status,401)
+ assert.equal((await fetch(url)).status,200)
+ const client=new Client({name:'test',version:'1'})
+ await client.connect(new StdioClientTransport({command:process.execPath,args:['mcp.mjs'],env:{NEATCV_INBOX:dir}}))
+ t.after(()=>client.close())
+ const tools=await client.listTools()
+ assert.equal(tools.tools.length,2)
+ const result=await client.callTool({name:'prepare_cv',arguments:{design:'Harbour',name:'Sample Author',role:'Writer',contact:'Test city',sections:[{title:'Experience',text:'# Author\n@ 2024\n- Wrote a book'},{title:'Skills',text:'Editing'}]}})
+ const code=result.content[0].text.match(/[a-f0-9]{16}/)[0]
+ const browser=await chromium.launch({channel:'chrome'})
+ t.after(()=>browser.close())
+ const p=await browser.newPage({httpCredentials:{username:'staff',password:'testing'},viewport:{width:375,height:667},isMobile:true,hasTouch:true})
+ p.setDefaultTimeout(6000)
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ await p.goto(url+'/create')
+ await p.tap('#ai')
+ await p.fill('#code',code)
+ await p.tap('#load')
+ await p.waitForSelector('#accept')
+ assert.match(await p.innerText('#summary'),/Sample Author/)
+ assert.equal(await p.inputValue('#name'),'')
+ await p.tap('#accept')
+ await p.locator('summary').last().click()
+ await p.locator('.formats button').last().click()
+ assert.equal(await p.locator('details textarea').last().inputValue(),'- Editing')
+ await p.check('#portal')
+ await p.tap('#view')
+ await p.frameLocator('iframe').locator('.a1 li').first().waitFor()
+ await p.reload()
+ await p.waitForFunction(()=>document.querySelector('#name').value==='Sample Author')
+ await p.setViewportSize({width:1280,height:840})
+ for(const design of designs){
+   await p.selectOption('#design',design)
+   for(const portal of designs.indexOf(design)>=5?[true,false]:[false]){
+     if(designs.indexOf(design)>=5)await p.setChecked('#portal',portal)
+     const number=designs.indexOf(design)+1-(portal?5:0)
+     await p.frameLocator('iframe').locator('.a'+number+' li').first().waitFor()
+   }
+ }
+ await p.selectOption('#design','Cobalt')
+ const pdf=p.waitForEvent('download')
+ await p.click('#export')
+ assert.match((await pdf).suggestedFilename(),/Cobalt.pdf/)
+ const response=await p.request.post(url+'/api/pdf',{headers:{'x-neatcv':'studio'},data:{...blank(),name:'Test',sections:[{title:'Long',text:'Line\n'.repeat(120)}]}})
+ assert.equal(response.status(),422)
+ assert.deepEqual(errors,[])
+})

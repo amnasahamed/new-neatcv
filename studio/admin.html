@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NeatCV · Orders</title>
+<link rel="stylesheet" href="/studio/admin.css">
+<script type="module" src="/studio/admin.js"></script>
+</head>
+<body>
+<header><div class="wrap row">
+<a class="logo" href="/"><svg viewBox="0 0 36 36"><rect x="3" y="5" width="22" height="28" rx="5" transform="rotate(-12 14 19)" fill="#b6a6ff"/><rect x="10" y="2" width="23" height="29" rx="5" fill="#6743e9"/><path stroke="white" stroke-width="2.4" d="M16 10h11M16 16h11M16 22h6"/></svg>neat<span>cv.</span></a>
+<nav id="tabs"><button data-tab="orders">Orders</button><button data-tab="insights">Insights</button><button data-tab="team">Team</button><button data-tab="settings">Settings</button></nav>
+<a class="studio" href="/create">Open studio ↗</a></div></header>
+<main class="wrap">
+<div class="row title"><div><small id="identity"></small><h1 id="heading">Orders</h1></div><button id="new" class="primary" hidden>＋ New order</button></div>
+<section id="orders">
+<div id="metrics"></div>
+<div class="panel">
+<div class="filters"><input id="search" type="search" placeholder="Name, phone or order #" aria-label="Search orders">
+<select aria-label="Status" id="filter"></select><select aria-label="Assignee" id="owner"></select>
+<button id="refresh" aria-label="Refresh orders">↻</button><button id="csv">Export CSV</button></div>
+<div class="row sub"><strong id="total"></strong><button id="archive">View archive</button></div>
+<div id="list"></div></div>
+</section>
+<section hidden id="insights" class="columns"></section>
+<section hidden id="team" class="columns">
+<div class="panel pad"><h2>Staff accounts</h2><p>Assigned orders appear in each person’s <a href="/jobs">job queue</a>.</p><div id="people"></div></div>
+<form class="panel pad" id="member"><h2>Add a team member</h2>
+<label>Full name<input name="name" maxlength="80" required></label>
+<label>Username<input name="login" required pattern="[a-z][a-z0-9_\-]{2,29}" autocapitalize="none" placeholder="e.g. amna"></label>
+<p>Use 3–30 lowercase letters, digits, hyphens or underscores. Start with a letter.</p>
+<button class="primary">Create account</button></form>
+</section>
+<section hidden id="settings">
+<form class="panel pad" id="providerForm" autocomplete="off">
+<h2>CV import &amp; tailoring</h2><p id="providerStatus"></p>
+<div class="keys"><label>AI provider<select id="provider"><option>OpenAI</option><option>Gemini</option></select></label>
+<label>API key<input type="password" id="apiKey" autocomplete="new-password" placeholder="Paste a provider key"></label></div>
+<div class="row"><p role="status" id="discovery"></p><button type="button" id="fetchModels">Refresh models</button></div>
+<div id="choices">
+<label>Read old CVs<select required id="model"></select><small>Extract names, work history and other details.</small></label>
+<label>Rewrite for a job<select required id="rewrite"></select><small>Tailor the CV to the target role.</small></label>
+<label>Fallback model<select id="fallback"></select><small>Retry once on another model if a step fails.</small></label>
+</div>
+<p id="calls"></p>
+<details id="rateBox"><summary>Cost estimates · USD per million tokens</summary>
+<p>Check rates for your <a target="_blank" rel="noreferrer" href="https://developers.openai.com/api/docs/pricing">OpenAI</a> or <a target="_blank" rel="noreferrer" href="https://ai.google.dev/gemini-api/docs/pricing">Gemini</a> plan. Fill in missing rates to estimate future costs. Enter zero for free usage.</p>
+<div id="rates"></div></details>
+<p>Model listings do not guarantee support for files or structured responses. Try a sample CV before using a new model. Saving replaces the active connection for all staff.</p>
+<div class="group" style="flex-wrap:wrap"><button class="primary" id="saveAI" disabled>Save connection</button><button type="button" id="testKey">Test saved key</button><button type="button" id="clearKey">Disconnect</button></div></form>
+<br><form id="prefs" class="columns">
+<div class="panel pad"><h2>Customer enquiries</h2>
+<label>WhatsApp number<input id="phone" placeholder="+91…" type="tel" maxlength="20"></label>
+<p>Include the country code. Leave blank to hide WhatsApp.</p>
+<label class="check"><input id="requests" type="checkbox">Accept callback requests</label>
+<label class="check"><input id="uploads" type="checkbox">Allow CV attachments on callbacks</label>
+<p>Uploads expire after 7 days. Staff must confirm before AI processing. Enable only on a private test instance or an HTTPS site with an approved AI provider.</p>
+<p>Callbacks create new orders automatically. Enter WhatsApp conversations manually.</p>
+<h2>Access</h2><p id="access"></p>
+</div>
+<div class="panel pad"><h2>Gallery designs</h2><p>Choose which designs customers can see. All remain available in the studio.</p><div id="visible"></div>
+<button class="primary">Save settings</button></div>
+</form></section>
+</main>
+<dialog id="drawer">
+<form id="edit">
+<div class="row"><h2 id="orderTitle"></h2><button class="close" type="button" aria-label="Close">×</button></div>
+<div class="pair"><label>Customer<input required name="name" maxlength="100"></label><label>Phone with country code<input required type="tel" name="phone" maxlength="24"></label></div>
+<div id="contact" class="group"></div>
+<div class="pair"><label>Design<select name="design"></select></label><label>Status<select name="status"></select></label></div>
+<div class="pair"><label>Assigned to<select name="owner"></select></label><label>Due date<input name="due" type="date"></label></div>
+<label id="payLabel">Payment status<select name="payment"></select></label>
+<label>Internal notes<textarea name="notes" rows="3" maxlength="5000" placeholder="Role, missing details, revision requests…"></textarea></label>
+<div class="group actions"><button class="primary" id="save">Save order</button><button type="button" id="open">Edit CV ↗</button></div>
+<div id="orderUsage"></div><div id="sourceInfo"></div><div id="history"></div>
+<button type="button" id="archiveOrder"></button>
+</form>
+</dialog>
+<dialog id="credential"><div class="row"><h2>Staff sign-in</h2><button class="close" aria-label="Close">×</button></div>
+<p>Save this password now. It is shown only once. Share it privately with this person.</p><pre id="secret"></pre></dialog>
+<div role="status" hidden id="notice"></div>
+</body></html>

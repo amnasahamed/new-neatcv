@@ -1,0 +1,15 @@
+{
+  "idx": 2,
+  "cv": [
+    "Meera Iyer",
+    "Frontend Developer",
+    "Chennai, Tamil Nadu",
+    "meera@example.com",
+    "+91 9XXXX XXXXX",
+    "Computer science graduate with six months of internship experience building responsive booking interfaces. Interested in accessibility, reliable form validation and browser performance.",
+    "TypeScript, React, HTML, CSS, REST APIs, Git, Vitest, Playwright, Figma",
+    "Frontend Intern / Banyan Labs / Jan 2026 – Jun 2026\nBuilt reusable date and guest selectors for a travel booking application.\nAdded keyboard support and descriptive error messages to the checkout form.\nWrote 24 tests for cancellation and refund flows with the QA team.\n\nStudent Developer / Campus Technology Cell / Aug 2025 – Dec 2025\nCreated a room booking dashboard used by 12 student clubs.\nImplemented conflict checks and a weekly calendar view for the faculty coordinator.\nDocumented setup and release steps for the next student team.",
+    "BE, Computer Science and Engineering / Anna University / 2026\nCGPA 8.6 out of 10",
+    "Project — Created an offline expense tracker with CSV export and local storage.\nLanguages — English and Tamil"
+  ]
+}

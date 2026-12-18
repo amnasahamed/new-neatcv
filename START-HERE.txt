@@ -1,0 +1,13 @@
+NeatCV
+
+For Cloudflare Workers hosting, follow CLOUDFLARE.md. Use the full Workers project for the hosted gallery, admin and staff tools.
+
+Open index.html for the standalone customer gallery. For the staff editor and MCP, use the Node server. See README.md for setup, phone access and AI connections.
+
+From this folder, run npm start. Open http://127.0.0.1:3000/create for staff or http://127.0.0.1:3000/ for customers.
+
+Templates/ contains the source files for ten designs and five portal variants. Legacy-Studio/ is an older six-design prototype and is separate from the current editor.
+
+Open http://127.0.0.1:3000/admin for orders, team accounts and settings. Set ADMIN_PASSWORD before sharing access. Staff use /jobs for assigned orders. Admin settings controls the hosted WhatsApp number, customer uploads and AI provider.
+
+Before publication, configure WhatsApp in index.html for standalone use and replace sample portraits with approved images, including the embedded gallery previews. The staff editor starts blank.

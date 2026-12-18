@@ -1,0 +1,116 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>NeatCV • CV Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142e30;background:#f5f5ed;font:16px Arial,sans-serif}button,input,textarea,select{font:inherit;color:inherit}button,select{cursor:pointer;border:0;background:white;padding:12px 18px;border-radius:30px}button:hover{filter:brightness(.94)}button:focus-visible{outline:3px solid orange}
+.paper{width:794px;height:1122px;background:white;color:#202b37;padding:68px 65px;font:15.5px/1.43 Arial,sans-serif;--c:#005c60;transform-origin:top left;overflow:hidden;text-align:left;overflow-wrap:anywhere}
+h1,h2,h3,p{margin:0}h1{font: bold 54px/1.15 Georgia,serif;letter-spacing:-1.7px;color:var(--c)}.role{font-size:22px;margin:7px 0 12px}.contact{font-size:15px}.paper header{padding-bottom:22px;border-bottom:3px solid var(--c)}h2{font:bold 15px Arial;letter-spacing:1.6px;text-transform:uppercase;color:var(--c);margin:29px 0 10px}h3{font-size:17px;margin:17px 0 8px}ul{margin:0;padding-left:21px}li{margin:6px 0}li::marker{color:var(--c)}.paper p{white-space:pre-line}
+.t1{--c:#192e50;border-top:12px solid var(--c)}.t1 header{text-align:center;border-bottom:4px double}.t1 h2{border-bottom:1px solid #aab2bf;padding-bottom:5px;font: bold 20px Georgia;text-transform:none;letter-spacing:0}
+.t2{--c:#4335ad}.t2 header{background:#eeedff;margin:-68px -65px 0;padding:61px 65px 29px;border:0}.t2 h1,.t4 h1{font:700 52px Arial;letter-spacing:-2px}.t2 h2{border-left:5px solid;padding-left:12px}
+.t3{--c:#a13b1b}.t3 h1{font:italic 62px Georgia}.t3 header{border-top:2px solid;padding-top:22px;border-bottom:1px solid}.t3 h2{font:italic bold 22px Georgia;text-transform:none;letter-spacing:0}
+.t4{--c:#293d52}.t4 h2{background:#edf1f4;padding:8px 12px;margin-top:21px}.t4 header{border:0;padding:0}.t4 .role{font-weight:bold;color:#48647b}
+.t5{--c:#305739;border-left:16px solid var(--c)}.t5 h1{text-transform:uppercase;font:46px Georgia;letter-spacing:2px}.t5 h2{display:flex;align-items:center;gap:15px}.t5 h2:after{content:'';height:1px;background:#9ab096;flex:1}
+#frame{position:relative;margin:auto;box-shadow:0 12px 35px #163d3420;flex:none;touch-action:none;user-select:none;cursor:zoom-in;background:white}
+#shop{height:100dvh;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none;touch-action:none;background:radial-gradient(ellipse at center,#dbebe3,transparent 70%)}
+nav,footer,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px}nav{padding:14px 5vw}strong{font-size:24px;letter-spacing:-1.3px}strong i{color:#07765b}small{font-size:13px}#stage{min-height:0;flex:1;display:grid;place-items:center;position:relative;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}#intro{text-align:center;margin:0 0 15px}#intro b{font:clamp(23px,3.5vw,40px) Georgia;letter-spacing:-.7px}#intro p{font-size:14px;margin:6px 0;color:#46615c}
+footer{margin:12px auto;width:min(94%,440px);text-align:center;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}.bar{width:100%}.bar button{font-size:22px;padding:7px 16px}.cta{background:#075944;color:white;font-weight:bold;width:100%;padding:16px}.dots{display:flex;justify-content:center;gap:5px;margin-top:6px}.dots i{background:#c1cfc7;width:6px;height:6px;border-radius:9px}.dots i.on{width:21px;background:#087257}
+.zoom #intro,.zoom nav,.zoom footer{display:none}.zoom #stage{background:#182825}.zoom #frame{cursor:zoom-out}#close{display:none}.zoom #close{display:block;position:absolute;right:10px;top:10px;z-index:2}
+#desk{display:flex;gap:30px;padding:24px;align-items:flex-start}aside{width:min(42vw,510px)}label{display:block;margin:16px 0 5px;font-weight:bold}textarea,input{width:100%;background:white;display:block;border:1px solid #bbcac4;padding:10px;border-radius:8px;line-height:1.45}#proof{position:sticky;top:15px;flex:1;min-width:0}#proof #frame{touch-action:auto;cursor:auto}#warn{color:#aa2900;padding:8px;text-align:center}.actions{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}dialog{border:0;max-width:min(90vw,420px);border-radius:18px;padding:28px}dialog::backdrop{background:#112c28aa}
+@media(max-width:740px){#desk{display:block;padding:14px}aside{width:100%}#proof{position:static}nav{padding:10px 5vw}footer{gap:7px}#intro{margin-bottom:8px}}
+@media(max-height:550px){#intro,nav,footer small{display:none}footer{flex-direction:row}}
+@page{size:A4;margin:0}@media print{body{background:white}body>*:not(#prints){display:none!important}#prints{display:block!important}.paper{transform:none!important;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}.paper:last-child{break-after:auto}}
+</style>
+<body><div id="app"></div><div hidden id="prints"></div><script>
+const styles=['Harbour','Ledger','Indigo','Terra','Slate','Grove']
+const fields=['Name','Target role','Location','Email','Phone','Profile','Skills','Experience','Education','Additional information']
+const samples=`Aisha Rahman|Operations Analyst|Kochi, Kerala|aisha|Operations analyst with four years in retail logistics. Builds reporting tools that help warehouse teams spot delayed orders, reconcile inventory and plan dispatch shifts.|Excel, Power Query, SQL, Power BI, inventory reconciliation, capacity planning|Operations Analyst / Tideway Retail / Jul 2024 – Present
+Monitor 1,200 weekly shipments across three distribution centres and flag late handovers for the dispatch leads.
+Built a Power BI report that cut weekly reconciliation time from six hours to two.
+Worked with shift supervisors to reduce missed pickup windows by 18% in six months.
+
+Operations Associate / Fern Logistics / Jun 2022 – Jun 2024
+Reconciled daily stock counts against purchase orders for 850 active product lines.
+Introduced a shared log for damaged goods and trained eight colleagues to record returns.
+Prepared monthly reports on carrier delays for the regional operations manager.|BCom, Computer Applications / Mahatma Gandhi University / 2022|Project — Built a SQL tracker for recurring delivery exceptions by postcode.
+Languages — English, Malayalam and Hindi
+~
+Rohan Menon|Financial Accountant|Bengaluru, Karnataka|rohan|Accountant with five years of experience in monthly close, vendor payments and bank reconciliation for manufacturing companies. Comfortable explaining ledger discrepancies to procurement teams.|TallyPrime, SAP FI, GST reconciliation, accounts payable, Excel pivot tables, TDS|Financial Accountant / Oakline Components / Apr 2024 – Present
+Reconcile four bank accounts and prepare month-end schedules for two business units.
+Reduced overdue vendor queries from 64 to 19 by introducing weekly ageing reviews.
+Match invoice records against GSTR-2B and follow up on missing entries with suppliers.
+
+Accounts Executive / Kaveri Toolworks / Jul 2021 – Mar 2024
+Processed 350 supplier invoices each month and tracked purchase order discrepancies.
+Compiled audit schedules and maintained supporting documentation for fixed assets.
+Built an Excel register that helped the team detect duplicate freight charges.|BCom, Finance / University of Calicut / 2021|Training — Advanced Excel for finance, 2023
+Languages — English, Malayalam and Kannada
+~
+Meera Iyer|Frontend Developer|Chennai, Tamil Nadu|meera|Computer science graduate with six months of internship experience building responsive booking interfaces. Interested in accessibility, reliable form validation and browser performance.|TypeScript, React, HTML, CSS, REST APIs, Git, Vitest, Playwright, Figma|Frontend Intern / Banyan Labs / Jan 2026 – Jun 2026
+Built reusable date and guest selectors for a travel booking application.
+Added keyboard support and descriptive error messages to the checkout form.
+Wrote 24 tests for cancellation and refund flows with the QA team.
+
+Student Developer / Campus Technology Cell / Aug 2025 – Dec 2025
+Created a room booking dashboard used by 12 student clubs.
+Implemented conflict checks and a weekly calendar view for the faculty coordinator.
+Documented setup and release steps for the next student team.|BE, Computer Science and Engineering / Anna University / 2026
+CGPA 8.6 out of 10|Project — Created an offline expense tracker with CSV export and local storage.
+Languages — English and Tamil
+~
+Kabir Shah|Territory Sales Executive|Pune, Maharashtra|kabir|Field sales executive with four years in consumer goods distribution across western Maharashtra. Experienced in launching retail territories and managing distributor relationships.|Channel sales, retailer onboarding, route planning, negotiation, Salesforce, Excel|Territory Sales Executive / Meadow Foods / May 2024 – Present
+Manage 110 retail accounts and three distributor relationships across Pune.
+Opened 28 active outlets in two quarters through weekly territory mapping.
+Increased repeat orders by 14% by scheduling follow-ups around stock turnover.
+
+Sales Representative / Orchard Homecare / Jul 2022 – Apr 2024
+Visited 15 stores a day to review stock levels and collect replenishment orders.
+Coordinated four in-store launches with merchandising and distribution teams.
+Tracked competitor pricing and shared weekly summaries with the area manager.|BBA, Marketing / Savitribai Phule Pune University / 2022|Recognition — Regional sales award, second quarter of 2025
+Languages — Marathi, Hindi and English
+~
+Nisha Thomas|Registered Nurse|Kozhikode, Kerala|nisha|Registered nurse with four years of experience in medical and surgical wards. Focused on accurate clinical documentation, patient education and clear handovers across shifts.|Patient assessment, wound care, electronic health records, infection control, discharge planning|Staff Nurse / Willow Medical Centre / Aug 2024 – Present
+Provide bedside care in a 30-bed surgical ward and document changes in patient condition.
+Coordinate discharge education with families and the multidisciplinary care team.
+Helped introduce a handover checklist for pending investigations and follow-up care.
+
+Junior Staff Nurse / Lakeside Hospital / Sep 2022 – Jul 2024
+Recorded vital signs and escalated clinical changes to the duty physician.
+Maintained patient charts and supported ward audits on infection prevention.
+Assisted senior nurses with orientation for six new team members.|BSc Nursing / Kerala University of Health Sciences / 2022|Registration — Kerala Nurses and Midwives Council
+Training — Basic Life Support, 2025
+Languages — English and Malayalam
+~
+Arjun Das|Site Engineer|Hyderabad, Telangana|arjun|Civil engineer with five years on residential construction projects. Coordinates subcontractors, checks drawings and tracks quantities from foundation work through final handover.|AutoCAD, quantity estimation, BOQ preparation, site inspection, MS Project, Excel|Site Engineer / Fieldstone Homes / Mar 2024 – Present
+Coordinate daily work for 45 tradespeople on a 72-unit residential project.
+Review reinforcement drawings with the structural consultant before concrete pours.
+Reduced material waste by 9% through weekly checks of planned and actual consumption.
+
+Junior Engineer / Summit Civil Works / Jul 2021 – Feb 2024
+Measured completed work and prepared monthly subcontractor billing statements.
+Maintained test records for concrete and incoming construction materials.
+Tracked snag lists and verified repairs before handing over 36 apartments.|BTech, Civil Engineering / APJ Abdul Kalam Technological University / 2021|Training — Construction planning with MS Project, 2023
+Languages — English, Telugu and Malayalam`.split('~').map(s=>{let a=s.trim().split('|');a.splice(3,1,a[3]+'@example.com','+91 9XXXX XXXXX');return a})
+
+const $=s=>document.querySelector(s),esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+let idx=0,cv=samples[0].slice()
+function paper(i,a){
+let [name,role,city,email,phone,...sections]=a.map(esc)
+return '<article class="paper t'+i+'"><header><h1>'+name+'</h1><div class="role">'+role+'</div><div class="contact">'+[city,email,phone].filter(Boolean).join(' &nbsp; | &nbsp; ')+'</div></header>'+sections.map((s,j)=>!s.trim()?'':'<h2>'+fields[j+5]+'</h2>'+(j===2?s.trim().split(/\n\s*\n/).map(job=>{let [title,...items]=job.split('\n');return '<h3>'+title+'</h3><ul>'+items.map(t=>'<li>'+t+'</li>').join('')+'</ul>'}).join(''):'<p>'+s+'</p>')).join('')+'</article>'}
+function fit(){let f=$('#frame'),p=f.firstChild,stage=f.parentElement,r=Math.min((stage.clientWidth-(document.querySelector('.zoom')?0:24))/794,($('#stage')?stage.clientHeight:innerHeight-90)/1122,1);f.style.width=794*r+'px';f.style.height=1122*r+'px';p.style.transform='scale('+r+')'}
+onresize=fit
+const code=i=>'NC0'+(i+1)+' · '+styles[i]
+$('#app').innerHTML=`<div id="desk"><aside><strong>neat<i>cv.</i> Studio</strong>
+<div class="actions"><select>${styles.map((s,i)=>'<option value="'+i+'">'+code(i)+'</option>').join('')}</select><button id="sample">Load sample</button><button id="clear">Clear</button></div>
+<button class="cta">Print / Save PDF</button><div class="actions"><button id="save">Save work file</button><button id="load">Open work file</button></div>
+<small>Work files contain personal data. Keep them private. Changes stay in this tab until saved.</small><input style="display:none" type=file accept=".json">
+<section></section></aside><section id="proof"><div id="warn"></div><div id="frame"></div></section></div>`
+function draw(){$('#frame').innerHTML=paper(idx,cv);let p=$('.paper'),over=p.scrollHeight>1122||p.scrollWidth>794;$('#warn').textContent=over?'Content exceeds A4. Shorten the text before printing.':'';$('.cta').disabled=over;$('#prints').innerHTML=over?'':p.outerHTML;fit()}
+function fill(){$('select').value=idx;$('aside section').innerHTML=fields.map((f,i)=>'<label for="f'+i+'">'+f+'</label>'+(i===7?'<small>Role / Employer / Dates on one line, then one bullet per line. Separate jobs with a blank line.</small>':'')+'<textarea id="f'+i+'" rows="'+(i<5?1:i===7?13:3)+'"></textarea>').join('');document.querySelectorAll('textarea').forEach((t,i)=>{t.value=cv[i];t.oninput=()=>{cv[i]=t.value;draw()}});draw()}
+$('select').onchange=e=>{idx=+e.target.value;draw()}
+$('#sample').onclick=()=>{if(confirm('Replace current details with the sample?')){cv=samples[idx].slice();fill()}}
+$('#clear').onclick=()=>{if(confirm('Clear all details?')){cv=fields.map(()=>'');fill()}}
+$('.cta').onclick=()=>{document.title=cv[0]+' CV';print()}
+$('#save').onclick=()=>{let a=document.createElement('a');a.download=cv[0]+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify({idx,cv})],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+$('#load').onclick=()=>$('input').click()
+$('input').onchange=async e=>{try{let o=JSON.parse(await e.target.files[0].text());if(!Number.isInteger(o.idx)||!styles[o.idx]||!Array.isArray(o.cv)||o.cv.length!==10||!o.cv.every(t=>typeof t==='string'))throw Error();if(confirm('Replace current details with this file?')){idx=o.idx;cv=o.cv;fill()}}catch{alert('Invalid work file')}e.target.value=''}
+fill()
+
+</script></body></html>

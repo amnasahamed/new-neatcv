@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NeatCV • Staff studio</title>
+<link rel="stylesheet" href="/studio/app.css">
+<script type="module" src="/studio/editor.js"></script>
+</head>
+<body>
+<header>
+ <div class="logo"><svg viewBox="0 0 36 36"><rect x="3" y="5" width="22" height="28" rx="5" transform="rotate(-12 14 19)" fill="#b6a6ff"/><rect x="10" y="2" width="23" height="29" rx="5" fill="#6743e9"/><path stroke="white" stroke-width="2.4" d="M16 10h11M16 16h11M16 22h6"/></svg>neat<span>cv.</span><small>Staff studio</small></div>
+ <div class="row"><button id="files">Files ▾</button><button id="export" class="primary"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Export PDF</button></div>
+</header>
+<nav><button id="edit" aria-pressed="true">Edit</button><button id="view" aria-pressed="false">Preview</button></nav>
+<main>
+ <article>
+  <div class="row between"><div><h1>Create CV</h1><small id="status" role="status">New draft</small></div><button id="ai"><svg viewBox="0 0 24 24"><path d="m10 4 2.5 7L19 14l-6.5 2.5L10 23l-2.5-6.5L1 14l6.5-3zM19 1v6m-3-3h6"/></svg>MCP import</button></div>
+  <div id="jobbar" hidden><a id="back" href="/jobs">← Orders</a><button id="sync" class="primary">Save to order</button></div>
+<button id="extract"><span>↥</span> Import an old CV or tailor this one</button>
+<div class="design"><i id="swatch"></i><label>Design<select id="design"></select></label></div>
+  <div id="portrait" hidden>
+   <label class="check"><input type="checkbox" id="portal">Photo-free portal version</label>
+   <div class="row" id="upload"><button id="choose">Add portrait</button><button id="remove">Remove</button></div>
+  </div>
+  <input id="photo" type="file" accept="image/*" hidden>
+  <h2>Personal details</h2>
+  <label>Full name<input id="name" placeholder="Candidate’s full name" maxlength="160"></label>
+  <label>Job title<input id="role" placeholder="Target position" maxlength="240"></label>
+  <label>Contact details<textarea id="contact" rows="2" maxlength="600" placeholder="City | Phone | Email | LinkedIn"></textarea></label>
+  <div class="row between"><h2>CV sections</h2><button id="add">+ Add section</button></div>
+  <p class="hint">Tap a section to edit. Blank sections stay off the CV.</p>
+  <div id="sections"></div>
+  <button id="addLast">+ Add section</button>
+ </article>
+ <aside>
+  <div class="row between toolbar"><strong id="fit"></strong><div class="row"><button id="layout">Text & spacing</button><button id="zoom">Zoom in</button></div></div>
+  <div id="surface"><div id="sheet"><iframe title="CV preview" sandbox="allow-same-origin allow-modals"></iframe></div></div>
+ </aside>
+</main>
+<dialog id="menu"><div class="row between"><h2>Files</h2><button class="close" aria-label="Close">×</button></div>
+ <button id="save">Save editable file</button><button id="open">Open editable file</button><button id="print">Print CV</button><button id="reset">New CV</button>
+ <p>Edits are saved in this browser on this device. Save a file before switching candidates. New CV clears the local draft.</p>
+</dialog>
+<input type="file" accept=".json" id="file" hidden>
+<dialog id="import"><div class="row between"><h2>MCP import</h2><button class="close" aria-label="Close">×</button></div>
+ <p>Ask your connected AI tool to run <b>prepare_cv</b> with the candidate’s verified details. Paste the private code here within 24 hours.</p>
+ <label>Review code<input id="code" autocomplete="off" autocapitalize="none" placeholder="16-character code"></label>
+ <button class="primary" id="load">Review draft</button>
+</dialog>
+<dialog id="review"><div class="row between"><h2>Review draft</h2><button class="close" aria-label="Close">×</button></div>
+ <p>Check all details against the candidate’s source. Importing replaces the current draft.</p><pre id="summary"></pre>
+ <button class="primary" id="accept">Use this draft</button>
+</dialog>
+<dialog id="settings"><div class="row between"><h2>Page layout</h2><button class="close" aria-label="Close">×</button></div>
+ <label>Text size <output id="pt"></output><input id="size" type="range" min="9" max="14" step=".25"></label>
+ <label>Section spacing <output id="mm"></output><input id="spacing" type="range" min="2" max="10" step=".5"></label>
+ <p id="check"></p><button class="primary close">Done</button>
+</dialog>
+<dialog id="sourceDialog">
+<div class="row between"><h2>Import or tailor a CV</h2><button class="close" aria-label="Close">×</button></div>
+<p id="connected"></p>
+<form id="sourceForm">
+<label>Start with<select id="mode"><option value="file">Upload an old CV</option><option value="paste">Paste CV text</option><option value="current">Tailor the current CV</option></select></label>
+<label id="fileLabel">Choose the old CV<input id="original" type="file" accept=".pdf,.docx,.txt,.png,.jpeg,.jpg"><small>PDF, Word (.docx), TXT, PNG or JPG · up to 5 MB</small></label>
+<label id="pasteLabel" hidden>CV text<textarea id="paste" rows="5" maxlength="65000"></textarea></label>
+<label>Target role (optional)<input id="target" maxlength="200" placeholder="e.g. Junior data analyst"></label>
+<label>Job description (optional)<textarea id="description" rows="3" maxlength="8000" placeholder="Paste the employer’s requirements"></textarea></label>
+<p>Leave both fields blank to extract the original details. Add a role or job description to tailor the wording.</p>
+<label class="check"><input type="checkbox" id="consent" required><span id="consentLabel"></span></label>
+<button class="primary" id="runAI">Extract and review</button>
+<p role="status" id="aiError"></p></form>
+</dialog>
+<dialog id="verify"><div class="row between"><h2>Check the details</h2><button class="close" aria-label="Close">×</button></div>
+<p>Compare with the old CV. Correct any mistakes before replacing the current text. Your design and portrait will stay the same. Lines starting with # become headings, @ marks dates and - makes a bullet.</p>
+<p id="usedModels"></p><p id="questions"></p>
+<form id="verified"><div id="inputs"></div><button class="primary">Apply to editor</button></form></dialog>
+</body></html>

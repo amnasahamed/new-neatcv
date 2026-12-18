@@ -1,0 +1,32 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>NeatCV • CV Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142e30;background:#f5f5ed;font:16px Arial,sans-serif}button,input,textarea,select{font:inherit;color:inherit}button,select{cursor:pointer;border:0;background:white;padding:12px 18px;border-radius:30px}button:hover{filter:brightness(.94)}button:focus-visible{outline:3px solid orange}
+.paper{width:794px;height:1122px;background:white;color:#202b37;padding:68px 65px;font:15.5px/1.43 Arial,sans-serif;--c:#005c60;transform-origin:top left;overflow:hidden;text-align:left;overflow-wrap:anywhere}
+h1,h2,h3,p{margin:0}h1{font: bold 54px/1.15 Georgia,serif;letter-spacing:-1.7px;color:var(--c)}.role{font-size:22px;margin:7px 0 12px}.contact{font-size:15px}.paper header{padding-bottom:22px;border-bottom:3px solid var(--c)}h2{font:bold 15px Arial;letter-spacing:1.6px;text-transform:uppercase;color:var(--c);margin:29px 0 10px}h3{font-size:17px;margin:17px 0 8px}ul{margin:0;padding-left:21px}li{margin:6px 0}li::marker{color:var(--c)}.paper p{white-space:pre-line}
+.t1{--c:#192e50;border-top:12px solid var(--c)}.t1 header{text-align:center;border-bottom:4px double}.t1 h2{border-bottom:1px solid #aab2bf;padding-bottom:5px;font: bold 20px Georgia;text-transform:none;letter-spacing:0}
+.t2{--c:#4335ad}.t2 header{background:#eeedff;margin:-68px -65px 0;padding:61px 65px 29px;border:0}.t2 h1,.t4 h1{font:700 52px Arial;letter-spacing:-2px}.t2 h2{border-left:5px solid;padding-left:12px}
+.t3{--c:#a13b1b}.t3 h1{font:italic 62px Georgia}.t3 header{border-top:2px solid;padding-top:22px;border-bottom:1px solid}.t3 h2{font:italic bold 22px Georgia;text-transform:none;letter-spacing:0}
+.t4{--c:#293d52}.t4 h2{background:#edf1f4;padding:8px 12px;margin-top:21px}.t4 header{border:0;padding:0}.t4 .role{font-weight:bold;color:#48647b}
+.t5{--c:#305739;border-left:16px solid var(--c)}.t5 h1{text-transform:uppercase;font:46px Georgia;letter-spacing:2px}.t5 h2{display:flex;align-items:center;gap:15px}.t5 h2:after{content:'';height:1px;background:#9ab096;flex:1}
+#frame{position:relative;margin:auto;box-shadow:0 12px 35px #163d3420;flex:none;touch-action:none;user-select:none;cursor:zoom-in;background:white}
+#shop{height:100dvh;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none;touch-action:none;background:radial-gradient(ellipse at center,#dbebe3,transparent 70%)}
+nav,footer,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px}nav{padding:14px 5vw}strong{font-size:24px;letter-spacing:-1.3px}strong i{color:#07765b}small{font-size:13px}#stage{min-height:0;flex:1;display:grid;place-items:center;position:relative;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr)}#intro{text-align:center;margin:0 0 15px}#intro b{font:clamp(23px,3.5vw,40px) Georgia;letter-spacing:-.7px}#intro p{font-size:14px;margin:6px 0;color:#46615c}
+footer{margin:12px auto;width:min(94%,440px);text-align:center;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}.bar{width:100%}.bar button{font-size:22px;padding:7px 16px}.cta{background:#075944;color:white;font-weight:bold;width:100%;padding:16px}.dots{display:flex;justify-content:center;gap:5px;margin-top:6px}.dots i{background:#c1cfc7;width:6px;height:6px;border-radius:9px}.dots i.on{width:21px;background:#087257}
+.zoom #intro,.zoom nav,.zoom footer{display:none}.zoom #stage{background:#182825}.zoom #frame{cursor:zoom-out}#close{display:none}.zoom #close{display:block;position:absolute;right:10px;top:10px;z-index:2}
+#desk{display:flex;gap:30px;padding:24px;align-items:flex-start}aside{width:min(42vw,510px)}label{display:block;margin:16px 0 5px;font-weight:bold}textarea,input{width:100%;background:white;display:block;border:1px solid #bbcac4;padding:10px;border-radius:8px;line-height:1.45}#proof{position:sticky;top:15px;flex:1;min-width:0}#proof #frame{touch-action:auto;cursor:auto}#warn{color:#aa2900;padding:8px;text-align:center}.actions{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}dialog{border:0;max-width:min(90vw,420px);border-radius:18px;padding:28px}dialog::backdrop{background:#112c28aa}
+@media(max-width:740px){#desk{display:block;padding:14px}aside{width:100%}#proof{position:static}nav{padding:10px 5vw}footer{gap:7px}#intro{margin-bottom:8px}}
+@media(max-height:550px){#intro,nav,footer small{display:none}footer{flex-direction:row}}
+@page{size:A4;margin:0}@media print{body{background:white}body>*:not(#prints){display:none!important}#prints{display:block!important}.paper{transform:none!important;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}.paper:last-child{break-after:auto}}
+</style>
+<body><div id="app"></div><div hidden id="prints"></div><script>
+/*DATA*/
+const $=s=>document.querySelector(s),esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+let idx=0,cv=samples[0].slice()
+function paper(i,a){
+let [name,role,city,email,phone,...sections]=a.map(esc)
+return '<article class="paper t'+i+'"><header><h1>'+name+'</h1><div class="role">'+role+'</div><div class="contact">'+[city,email,phone].filter(Boolean).join(' &nbsp; | &nbsp; ')+'</div></header>'+sections.map((s,j)=>!s.trim()?'':'<h2>'+fields[j+5]+'</h2>'+(j===2?s.trim().split(/\n\s*\n/).map(job=>{let [title,...items]=job.split('\n');return '<h3>'+title+'</h3><ul>'+items.map(t=>'<li>'+t+'</li>').join('')+'</ul>'}).join(''):'<p>'+s+'</p>')).join('')+'</article>'}
+function fit(){let f=$('#frame'),p=f.firstChild,stage=f.parentElement,r=Math.min((stage.clientWidth-(document.querySelector('.zoom')?0:24))/794,($('#stage')?stage.clientHeight:innerHeight-90)/1122,1);f.style.width=794*r+'px';f.style.height=1122*r+'px';p.style.transform='scale('+r+')'}
+onresize=fit
+const code=i=>'NC0'+(i+1)+' · '+styles[i]
+/*SCRIPT*/
+</script></body></html>

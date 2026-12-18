@@ -1,0 +1,389 @@
+import {designs,colours,blank,render,overflow} from './render.js'
+const $=id=>document.getElementById(id)
+const css=await (await fetch('/studio/template.css')).text()
+const frame=document.querySelector('iframe')
+const key='neatcv.staff.v1'
+function draftKey(){
+  if(crypto.randomUUID)return crypto.randomUUID()
+  const bytes=crypto.getRandomValues(new Uint8Array(16))
+  bytes[6]=(bytes[6]&15)|64
+  bytes[8]=(bytes[8]&63)|128
+  return Array.from(bytes,(n,i)=>([4,6,8,10].includes(i)?'-':'')+n.toString(16).padStart(2,'0')).join('')
+}
+let draftId=draftKey()
+const orderId=Number(new URLSearchParams(location.search).get('order'))
+let version,dirty=false,revision=0
+let cv=blank(),pending,zoomed=false,timer
+async function api(action,data={}){
+  const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-NeatCV':'studio'},body:JSON.stringify(data)})
+  if(!response.ok)throw Error(await response.text())
+  return action==='pdf'?response.blob():response.json()
+}
+function download(blob,ext){
+  const a=document.createElement('a')
+  a.download=(cv.name.trim()||'Draft')+' - '+cv.design+'.'+ext
+  a.href=URL.createObjectURL(blob)
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+function store(){
+  if(orderId){
+    revision++
+    dirty=true
+    $('status').textContent='Unsaved changes · #'+orderId
+    return
+  }
+  try{localStorage.setItem(key,JSON.stringify({...cv,draftId}));$('status').textContent='Saved on this device'}
+  catch{$('status').textContent='Autosave failed • Save a file'}
+}
+function scale(){
+  const w=$('surface').clientWidth
+  if(!w)return
+  const ratio=zoomed?1:Math.min(1,(w-30)/794,Math.max(.48,($('surface').clientHeight-22)/1123))
+  frame.style.transform='scale('+ratio+')'
+  $('sheet').style.width=794*ratio+'px'
+  $('sheet').style.height=frame.offsetHeight*ratio+'px'
+}
+new ResizeObserver(scale).observe($('surface'))
+function preview(){
+  clearTimeout(timer)
+  const guide=!cv.name&&!cv.role&&!cv.contact&&!cv.sections.some(s=>s.text.trim())
+  frame.onload=()=>{
+    const doc=frame.contentDocument
+    if(!doc.querySelector('main'))return
+    frame.style.height='1123px'
+    const extra=overflow(doc)
+    frame.style.height=Math.max(1123,doc.documentElement.scrollHeight)+'px'
+    for(const el of [$('fit'),$('check')]){
+      el.textContent=guide?'Sample layout':extra?'Over one page':'A4 · 1 page'
+      el.classList.toggle('warn',extra&&!guide)
+    }
+    scale()
+  }
+  frame.srcdoc=render(cv,css,guide)
+}
+function change(){
+  store()
+  clearTimeout(timer)
+  timer=setTimeout(preview,130)
+}
+function tab(show){
+  document.body.classList.toggle('preview',show)
+  $('edit').setAttribute('aria-pressed',!show)
+  $('view').setAttribute('aria-pressed',show)
+  preview()
+}
+$('edit').onclick=()=>tab(false)
+$('view').onclick=()=>tab(true)
+$('zoom').onclick=()=>{
+  zoomed=!zoomed
+  $('zoom').textContent=zoomed?'Fit page':'Zoom in'
+  scale()
+}
+function style(){
+  const index=designs.indexOf(cv.design)
+  $('swatch').style.color=colours[index]
+  $('portrait').hidden=index<5
+  $('upload').hidden=cv.portal
+  $('choose').textContent=cv.photo?'Change portrait':'Add portrait'
+  $('remove').hidden=!cv.photo
+  $('pt').textContent=cv.size+' pt'
+  $('mm').textContent=cv.spacing+' mm'
+}
+for(const d of designs)$('design').add(new Option(d,d))
+const controls=['name','role','contact','design','portal','size','spacing']
+controls.forEach(k=>$(k).oninput=e=>{
+  cv[k]=k==='portal'?e.target.checked:e.target.type==='range'?e.target.valueAsNumber:e.target.value
+  style()
+  change()
+})
+function sections(open=-1){
+  $('sections').replaceChildren()
+  cv.sections.forEach((item,i)=>{
+    const block=document.createElement('details')
+    block.open=i===open
+    block.innerHTML='<summary><small></small><span></span></summary><div><input aria-label="Section title" placeholder="Section title" maxlength="100"><div class="row formats"><button>Heading</button><button>Dates</button><button>• Bullet</button></div><textarea aria-label="Section content" maxlength="12000" placeholder="Add details here…"></textarea><div class="row"><button aria-label="Move up">↑</button><button aria-label="Move down">↓</button><button>Remove</button></div></div>'
+    const title=block.querySelector('input'),text=block.querySelector('textarea')
+    title.value=item.title
+    text.value=item.text
+    function label(){
+      block.querySelector('span').textContent=item.title||'Untitled'
+      block.querySelector('small').textContent=item.text.trim()?'Added':'Empty'
+    }
+    label()
+    title.oninput=text.oninput=()=>{
+      item.title=title.value
+      item.text=text.value
+      label()
+      change()
+    }
+    block.querySelectorAll('.formats button').forEach((button,index)=>{
+      button.onclick=()=>{
+        const prefix=['# ','@ ','- '][index]
+        const start=text.value.lastIndexOf('\n',text.selectionStart-1)+1
+        const end=text.value.indexOf('\n',text.selectionEnd)
+        const stop=end<0?text.value.length:end
+        const lines=text.value.slice(start,stop).split('\n')
+        const remove=lines.every(line=>line.startsWith(prefix))
+        const result=lines.map(line=>(remove?'':prefix)+line.replace(/^[#@•*-] /,'')).join('\n')
+        if(text.value.length+result.length-(stop-start)>text.maxLength)return
+        text.setRangeText(result,start,stop,'end')
+        text.focus()
+        text.oninput()
+      }
+    })
+    const [up,down,remove]=block.querySelectorAll('.row:last-child button')
+    up.disabled=i===0
+    down.disabled=i===cv.sections.length-1
+    remove.disabled=cv.sections.length===1
+    function move(j){
+      cv.sections.splice(i,1)
+      if(j>=0)cv.sections.splice(j,0,item)
+      sections(j)
+      change()
+    }
+    up.onclick=()=>move(i-1)
+    down.onclick=()=>move(i+1)
+    remove.onclick=()=>{if(!item.text||confirm('Remove this section?'))move(-1)}
+    $('sections').append(block)
+  })
+}
+$('add').onclick=$('addLast').onclick=()=>{
+  if(cv.sections.length>=30)return alert('Maximum 30 sections.')
+  cv.sections.push({title:'',text:''})
+  sections(cv.sections.length-1)
+  $('sections').lastChild.querySelector('input').focus()
+  change()
+}
+function fill(){
+  controls.forEach(k=>{if(k==='portal')$(k).checked=cv[k];else $(k).value=cv[k]})
+  style()
+  sections()
+  tab(false)
+  document.querySelector('article').scrollTop=0
+}
+$('choose').onclick=()=>$('photo').click()
+$('remove').onclick=()=>{cv.photo='';style();change()}
+$('photo').onchange=async e=>{
+  const file=e.target.files[0]
+  if(!file)return
+  e.target.value=''
+  try{
+    const bitmap=await createImageBitmap(file)
+    const c=document.createElement('canvas'),w=bitmap.width,h=bitmap.height,s=Math.min(w,h)
+    c.width=c.height=512
+    c.getContext('2d').drawImage(bitmap,(w-s)/2,(h-s)/2,s,s,0,0,512,512)
+    bitmap.close()
+    cv.photo=c.toDataURL('image/jpeg',.9)
+    style()
+    change()
+  }catch{alert('Please choose a JPEG or PNG portrait.')}
+}
+document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
+$('files').onclick=()=>$('menu').showModal()
+$('layout').onclick=()=>$('settings').showModal()
+$('ai').onclick=()=>$('import').showModal()
+$('reset').onclick=()=>{
+  if(!confirm('Clear the current draft on this device? Save an editable file first if needed.'))return
+  cv=blank()
+  draftId=draftKey()
+  $('menu').close()
+  fill()
+  store()
+}
+$('save').onclick=()=>{
+  download(new Blob([JSON.stringify({...cv,draftId},null,2)],{type:'application/json'}),'json')
+  $('menu').close()
+}
+$('open').onclick=()=>$('file').click()
+function review(data){
+  pending=data
+  document.querySelector('dialog[open]')?.close()
+  $('summary').textContent=[data.design,data.name,data.role,data.contact,...data.sections.map(s=>s.title+'\n'+s.text)].join('\n\n')
+  $('review').showModal()
+}
+$('file').onchange=async e=>{
+  const file=e.target.files[0]
+  if(!file)return
+  e.target.value=''
+  try{
+    if(file.size>4000000)throw Error()
+    review(await api('check',JSON.parse(await file.text())))
+  }catch{alert('Could not open this file. Choose a NeatCV Studio JSON draft.')}
+}
+$('load').onclick=async()=>{
+  try{review(await api('import',{code:$('code').value.trim().toLowerCase()}))}
+  catch(err){alert(err.message)}
+}
+$('accept').onclick=()=>{
+  draftId=pending.draftId||draftKey()
+  cv=pending
+  pending=null
+  $('review').close()
+  $('code').value=''
+  fill()
+  store()
+}
+function ready(){
+  if(!cv.name.trim()||!cv.sections.some(s=>s.text.trim())){
+    alert('Enter a name and at least one CV section before exporting.')
+    return false
+  }
+  if(designs.indexOf(cv.design)>=5&&!cv.portal&&!cv.photo)return confirm('No portrait added. Continue without a photo?')
+  return true
+}
+$('print').onclick=()=>{
+  $('menu').close()
+  if(!ready())return
+  tab(true)
+  frame.addEventListener('load',()=>frame.contentWindow.print(),{once:true})
+}
+$('export').onclick=async()=>{
+  if(!ready())return
+  const button=$('export')
+  const original=button.innerHTML
+  button.disabled=true
+  button.textContent='Preparing…'
+  try{download(await api('pdf',cv),'pdf')}
+  catch(err){alert(err.message)}
+  finally{button.disabled=false;button.innerHTML=original}
+}
+if(orderId){
+  try{
+    const job=await api('job',{id:orderId})
+    version=job.order.version
+    if(job.order.expires){
+      $('mode').add(new Option('Use the customer’s uploaded CV','order'),0)
+      $('mode').value='order'
+      $('extract').textContent='Import attached CV'
+    }
+    cv=job.cv||{...blank(),name:job.order.name}
+    cv.design=job.order.design
+    $('jobbar').hidden=false
+    $('back').href=job.user==='admin'?'/admin':'/jobs'
+    $('status').textContent='Order #'+orderId
+    $('reset').hidden=true
+    $('sync').onclick=async()=>{
+      const before=revision
+      $('sync').disabled=true
+      try{
+        const result=await api('save-cv',{id:orderId,version,cv})
+        version=result.version
+        if(before===revision){
+          dirty=false
+          $('status').textContent='Saved to order #'+orderId
+        }
+      }catch(err){alert(err.message)}
+      finally{$('sync').disabled=false}
+    }
+    window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
+  }catch(err){document.body.textContent='Unable to open order. '+err.message;throw err}
+}else try{
+  const saved=localStorage.getItem(key)
+  if(saved){
+    cv=await api('check',JSON.parse(saved))
+    draftId=cv.draftId||draftKey()
+    $('status').textContent='Restored on this device'
+  }
+}catch{$('status').textContent='Could not restore draft'}
+fill()
+
+$('extract').onclick=async()=>{
+  if($('runAI').disabled)return alert('An import is still processing. Wait for it to finish before starting another.')
+  $('sourceDialog').showModal()
+  $('sourceForm').hidden=true
+  $('connected').textContent='Checking AI connection…'
+  $('consent').checked=false
+  $('aiError').textContent=''
+  try{
+    const {provider,model,rewrite}=await api('ai-status')
+    if(!provider){
+      $('connected').textContent='Ask your administrator to connect OpenAI or Gemini in Admin → Settings. You can also use MCP import with a review code.'
+      return
+    }
+    $('connected').textContent=provider+' · '+model+(rewrite!==model?' (read) · '+rewrite+' (rewrite)':'')
+    $('consentLabel').textContent='I have permission to send this CV and job details to '+provider+' for processing.'
+    $('sourceForm').hidden=false
+    $('mode').onchange()
+  }catch(err){$('connected').textContent=err.message}
+}
+$('mode').onchange=()=>{
+  const mode=$('mode').value
+  $('fileLabel').hidden=mode!=='file'
+  $('pasteLabel').hidden=mode!=='paste'
+  $('original').required=mode==='file'
+  $('paste').required=mode==='paste'
+  $('runAI').textContent=mode==='current'?'Tailor and review':'Extract and review'
+}
+function editable(parent,label,value,rows=0,max=12000){
+  const wrap=document.createElement('label')
+  wrap.textContent=label
+  const input=document.createElement(rows?'textarea':'input')
+  if(rows)input.rows=rows
+  input.maxLength=max
+  input.value=value
+  wrap.append(input)
+  parent.append(wrap)
+  return input
+}
+function verify(data){
+  $('usedModels').textContent='Processed with '+data.models.join(' → ')+(orderId?'':' · Draft '+draftId.slice(0,8))
+  const inputs=$('inputs')
+  inputs.replaceChildren()
+  $('questions').textContent=data.verify?'Check with the candidate\n'+data.verify:''
+  const name=editable(inputs,'Full name',data.name,0,160)
+  const role=editable(inputs,'Job title',data.role,0,240)
+  const contact=editable(inputs,'City, phone, email and links',data.contact,2,600)
+  const sections=data.sections.map((section,i)=>{
+    const box=document.createElement('fieldset'),legend=document.createElement('legend')
+    legend.textContent='Section '+(i+1)
+    box.append(legend)
+    inputs.append(box)
+    return {title:editable(box,'Heading',section.title,0,100),text:editable(box,'Details',section.text,5)}
+  })
+  $('verified').onsubmit=e=>{
+    e.preventDefault()
+    cv={...cv,name:name.value,role:role.value,contact:contact.value,sections:sections.map(s=>({title:s.title.value,text:s.text.value}))}
+    $('verify').close()
+    $('sourceForm').reset()
+    fill()
+    store()
+  }
+  $('sourceDialog').close()
+  $('verify').showModal()
+  $('verify').scrollTop=0
+}
+$('sourceForm').onsubmit=async e=>{
+  e.preventDefault()
+  const mode=$('mode').value,button=$('runAI')
+  const target=$('target').value.trim(),description=$('description').value.trim()
+  button.disabled=true
+  $('aiError').textContent='Preparing your draft…'
+  try{
+    let kind='text',source
+    if(mode==='file'){
+      const file=$('original').files[0]
+      if(!file||file.size>5*1024*1024)throw Error('Choose a file up to 5 MB.')
+      kind=file.name.split('.').pop().toLowerCase()
+      if(!['pdf','docx','txt','jpg','jpeg','png'].includes(kind))throw Error('Choose a supported file type.')
+      source=await new Promise((resolve,reject)=>{
+        const reader=new FileReader()
+        reader.onload=()=>resolve(reader.result.split(',')[1])
+        reader.onerror=()=>reject(Error('Unable to read this file.'))
+        reader.readAsDataURL(file)
+      })
+    }else if(mode==='order')source='attached'
+    else if(mode==='paste')source=$('paste').value.trim()
+    else{
+      if(!target&&!description)throw Error('Add a target role or job description to tailor this CV.')
+      if(!cv.sections.some(s=>s.text.trim()))throw Error('First add details to the CV.')
+      source=JSON.stringify({name:cv.name,role:cv.role,contact:cv.contact,sections:cv.sections})
+    }
+    if(!source)throw Error('The source is empty.')
+    const data=await api('extract',{draftId,orderId,current:mode==='current',orderSource:mode==='order'?orderId:null,consent:$('consent').checked,kind,source,target,description,provider:$('connected').textContent.split(' · ')[0]})
+    if($('sourceDialog').open)verify(data)
+  }catch(err){$('aiError').textContent=err.message}
+  finally{button.disabled=false}
+}

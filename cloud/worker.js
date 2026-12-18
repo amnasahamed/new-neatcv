@@ -1,0 +1,163 @@
+import {DurableObject} from 'cloudflare:workers'
+import {Buffer} from 'node:buffer'
+import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto'
+import puppeteer from '@cloudflare/puppeteer'
+import {z} from 'zod'
+import {createAI} from '../ai-core.mjs'
+import {createOrders} from '../order-core.mjs'
+import {fields,documentSchema} from '../schema.mjs'
+import {blank,render,overflow} from '../studio/render.js'
+import template from '../Templates/Editor/01-Cobalt.html?raw'
+import editor from '../studio/index.html?raw'
+import admin from '../studio/admin.html?raw'
+import editorJS from '../studio/editor.js?raw'
+import adminJS from '../studio/admin.js?raw'
+import renderJS from '../studio/render.js?raw'
+import appCSS from '../studio/app.css?raw'
+import adminCSS from '../studio/admin.css?raw'
+
+const css=template.split('<style>')[1].split('</style>')[0]
+const files=new Map([
+  ['/admin',admin],['/jobs',admin],['/create',editor],
+  ['/studio/admin.js',adminJS],['/studio/editor.js',editorJS],['/studio/render.js',renderJS],
+  ['/studio/app.css',appCSS],['/studio/admin.css',adminCSS],['/studio/template.css',css]
+])
+function send(status,body,type='text/plain;charset=utf-8',extra={}){
+  return new Response(body,{status,headers:{'Content-Type':type,'X-Content-Type-Options':'nosniff',
+    'X-Frame-Options':'DENY','Cache-Control':'no-store','Referrer-Policy':'no-referrer',...extra}})
+}
+const json=data=>send(200,JSON.stringify(data),'application/json')
+
+// Expose the same small synchronous SQL interface as the local Node service.
+function database(sql){
+  return {
+    exec:statement=>sql.exec(statement),
+    prepare(statement){
+      const query=(args)=>sql.exec(statement,...args.map(a=>Buffer.isBuffer(a)?new Uint8Array(a).buffer:a))
+      return {
+        get:(...args)=>query(args).toArray()[0],
+        all:(...args)=>query(args).toArray(),
+        run(...args){
+          const cursor=query(args)
+          return {changes:cursor.rowsWritten,get lastInsertRowid(){return sql.exec('SELECT last_insert_rowid() id').one().id}}
+        }
+      }
+    }
+  }
+}
+function credentials(sql,key){
+  sql.exec('CREATE TABLE IF NOT EXISTS secrets(id INTEGER PRIMARY KEY, value TEXT)')
+  return {
+    save(config){
+      const iv=randomBytes(12)
+      const cipher=createCipheriv('aes-256-gcm',key,iv)
+      const body=Buffer.concat([cipher.update(JSON.stringify(config)),cipher.final()])
+      sql.exec('INSERT OR REPLACE INTO secrets VALUES(1,?)',Buffer.concat([iv,cipher.getAuthTag(),body]).toString('base64'))
+    },
+    read(){
+      const row=sql.exec('SELECT value FROM secrets WHERE id=1').toArray()[0]
+      if(!row)return null
+      const bytes=Buffer.from(row.value,'base64')
+      const d=createDecipheriv('aes-256-gcm',key,bytes.subarray(0,12))
+      d.setAuthTag(bytes.subarray(12,28))
+      return JSON.parse(Buffer.concat([d.update(bytes.subarray(28)),d.final()]).toString())
+    },
+    clear(){sql.exec('DELETE FROM secrets')}
+  }
+}
+async function readJSON(req,limit){
+  const reader=req.body?.getReader()
+  if(!reader)throw Error()
+  const chunks=[]
+  let size=0
+  while(true){
+    const {done,value}=await reader.read()
+    if(done)break
+    size+=value.length
+    if(size>limit){await reader.cancel();throw Error()}
+    chunks.push(value)
+  }
+  return JSON.parse(Buffer.concat(chunks).toString())
+}
+async function pdf(cv,binding){
+  let browser
+  try{
+    browser=await puppeteer.launch(binding)
+    const page=await browser.newPage()
+    await page.setContent(render(cv,css))
+    if(await page.evaluate(overflow))return send(422,'Content exceeds A4. Reduce spacing or shorten the text.')
+    const bytes=await page.pdf({format:'A4',preferCSSPageSize:true,printBackground:true})
+    return send(200,bytes,'application/pdf')
+  }catch{return send(503,'Browser service unavailable. Use Files → Print CV instead.')}
+  finally{await browser?.close().catch(()=>{})}
+}
+export class Studio extends DurableObject {
+  constructor(ctx,env){
+    super(ctx,env)
+    const {sql}=ctx.storage
+    this.sql=sql
+    this.orders=createOrders(database(sql),{ADMIN_PASSWORD:env.ADMIN_PASSWORD},fn=>ctx.storage.transactionSync(fn))
+    this.ai=createAI({...this.orders,...credentials(sql,Buffer.from(env.DATA_KEY,'hex'))})
+    sql.exec('CREATE TABLE IF NOT EXISTS inbox(code TEXT PRIMARY KEY,expires INTEGER,body TEXT)')
+    ctx.blockConcurrencyWhile(async()=>{
+      if(await ctx.storage.getAlarm()===null)await ctx.storage.setAlarm(Date.now()+3600000)
+    })
+  }
+  async alarm(){
+    this.orders.purge()
+    this.sql.exec('DELETE FROM inbox WHERE expires<=?',Date.now())
+    await this.ctx.storage.setAlarm(Date.now()+3600000)
+  }
+  gallerySettings(){return this.orders.settings()}
+  async fetch(req){
+    const path=new URL(req.url).pathname.replace(/\/$/,'')||'/'
+    const client={headers:{authorization:req.headers.get('Authorization')},socket:{remoteAddress:req.headers.get('CF-Connecting-IP')||'local'}}
+    const user=this.orders.identify(client)
+    if(path!=='/api/request'&&(!user||(path==='/admin'&&user!=='admin'))){
+      return send(401,'Sign-in required','text/plain',{'WWW-Authenticate':'Basic realm="NeatCV Studio"'})
+    }
+    if(files.has(path))return send(200,files.get(path),path.endsWith('.js')?'text/javascript;charset=utf-8':path.endsWith('.css')?'text/css':'text/html;charset=utf-8')
+    if(!path.startsWith('/api/'))return send(404,'Not found')
+    if(req.method!=='POST'||req.headers.get('Content-Type')!=='application/json'||req.headers.get('X-NeatCV')!=='studio')return send(403,'Invalid request')
+    try{
+      const data=await readJSON(req,['/api/request','/api/extract'].includes(path)?7100000:2200000)
+      if(path==='/api/submit'){
+        const body=JSON.stringify({...blank(),...z.object(fields).parse(data)})
+        const code=randomBytes(8).toString('hex')
+        this.sql.exec('INSERT INTO inbox VALUES(?,?,?)',code,Date.now()+86400000,body)
+        return json({code})
+      }
+      if(path==='/api/import'){
+        const row=this.sql.exec('SELECT body FROM inbox WHERE code=? AND expires>?',data.code,Date.now()).toArray()[0]
+        return row?send(200,row.body,'application/json'):send(400,'Invalid or expired review code.')
+      }
+      if(path==='/api/check')return json(documentSchema.parse(data))
+      if(path==='/api/pdf')return await pdf(documentSchema.parse(data),this.env.BROWSER)
+      if(path==='/api/extract'&&data.orderSource){
+        const source=this.orders.sourceFor(data.orderSource,user)
+        if(!source)return send(404,'Original CV unavailable or expired.')
+        Object.assign(data,source)
+      }
+      if(['/api/ai-usage','/api/ai-config','/api/ai-status','/api/extract'].includes(path))return await this.ai(path,data,user,send)
+      return this.orders.handle(path,data,user,client,send)
+    }catch(err){
+      if(!(err instanceof z.ZodError))console.warn(JSON.stringify({event:'request_failed',kind:err.name}))
+      return send(400,'Check the details and try again.')
+    }
+  }
+}
+export default {
+  async fetch(request,env,ctx){
+    if(!env.ADMIN_PASSWORD||env.ADMIN_PASSWORD.length<16||!(/^[0-9a-f]{64}$/i.test(env.DATA_KEY||'')))return send(503,'Studio setup incomplete.')
+    const path=new URL(request.url).pathname
+    if(path==='/favicon.ico')return new Response(null,{status:204})
+    const studio=ctx.exports.Studio.getByName('neatcv')
+    if(path==='/'||path==='/index.html'){
+      const [asset,settings]=await Promise.all([env.ASSETS.fetch(new URL('/',request.url)),studio.gallerySettings()])
+      if(!asset.ok)return send(503,'Gallery unavailable.')
+      const gallery=await asset.text()
+      return send(200,gallery.replace('const CONFIG=null','const CONFIG='+JSON.stringify(settings)),'text/html;charset=utf-8')
+    }
+    return studio.fetch(request)
+  }
+}

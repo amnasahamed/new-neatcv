@@ -1,0 +1,449 @@
+import {designs,colours} from './render.js'
+const $=id=>document.getElementById(id)
+const states=['New','Awaiting details','In progress','Review','Delivered','Cancelled']
+const payments=['Pending','Paid','Refunded','Waived']
+const form=$('edit'),field=k=>form.elements.namedItem(k)
+let orders=[],team=[],admin=false,archive=false,current,rows=[],prefs,metric='',timer
+function msg(s){
+  $('notice').textContent=s
+  $('notice').hidden=false
+  clearTimeout(timer)
+  timer=setTimeout(()=>$('notice').hidden=true,4000)
+}
+async function api(action,data={}){
+  const res=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-NeatCV':'studio'},body:JSON.stringify(data)})
+  if(!res.ok)throw Error(await res.text())
+  return res.json()
+}
+window.onunhandledrejection=e=>alert(e.reason.message)
+function el(tag,text,cls){
+  const n=document.createElement(tag)
+  if(text!==undefined)n.textContent=text
+  if(cls)n.className=cls
+  return n
+}
+function button(text,fn){
+  const b=el('button',text)
+  b.type='button'
+  b.onclick=fn
+  return b
+}
+function opts(select,items){
+  select.replaceChildren(...items.map(x=>Array.isArray(x)?new Option(x[1],x[0]):new Option(x,x)))
+}
+const who=login=>team.find(t=>t.login===login)?.name||'Unassigned'
+const done=o=>['Delivered','Cancelled'].includes(o.status)
+const date=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
+const late=o=>!done(o)&&o.due&&new Date(o.due+'T23:59:59')<new Date()
+const filters={'Open':o=>!done(o),'Unassigned':o=>!o.owner&&!done(o),'Overdue':late,'In review':o=>o.status==='Review','Delivered':o=>o.status==='Delivered'}
+function draw(){
+  const pool=orders.filter(o=>o.archived===archive)
+  $('metrics').replaceChildren()
+  for(const label of [ 'Open',admin?'Unassigned':'In review','Overdue','Delivered']){
+    const b=button('',()=>{metric=metric===label?'':label;$('filter').value='';draw()})
+    b.append(el('span',label),el('strong',pool.filter(filters[label]).length))
+    b.setAttribute('aria-pressed',metric===label)
+    $('metrics').append(b)
+  }
+  const term=$('search').value.trim().toLowerCase()
+  rows=pool.filter(o=>(!metric||filters[metric](o))&&(!$('filter').value||o.status===$('filter').value)&&
+    (!$('owner').value||o.owner===$('owner').value)&&('#'+o.id+' '+o.name+' '+o.phone+' '+o.design+' '+who(o.owner)).toLowerCase().includes(term))
+  $('total').textContent=rows.length+(archive?' archived':'')+' order'+(rows.length===1?'':'s')
+  $('archive').textContent=archive?'Back to orders':'View archive'
+  const list=$('list')
+  list.replaceChildren()
+  if(!rows.length){
+    const empty=el('div',undefined,'empty')
+    empty.append(el('div','✧','spark'),el('h2',pool.length?'No matching orders':archive?'Archive is empty':admin?'Ready for your first order':'No assigned orders'),
+      el('p',pool.length?'Try changing your search or filters.':archive?'Archived orders will appear here.':admin?'Callback requests appear here. Add WhatsApp enquiries with New order.':'Your assigned requests will appear here.'))
+    if(admin&&!pool.length&&!archive)empty.append(button('Add an order',()=>edit()))
+    list.append(empty)
+    return
+  }
+  const header=el('div',undefined,'entry labels')
+  for(const title of ['Customer','Design','Assigned to','Due date','Status',''])header.append(el('span',title))
+  list.append(header)
+  for(const o of rows){
+    const b=button('',()=>edit(o))
+    b.className='entry'
+    const name=el('span',o.name,'customer')
+    name.append(el('small','#'+o.id+' · '+o.source+(o.expires?' · CV attached':'')))
+    b.append(name,el('span',o.design),el('span',who(o.owner)),el('span',o.due?date(o.due+'T12:00'):'No due date',late(o)?'late':''),el('span',o.status,'badge s'+states.indexOf(o.status)),el('span','›','arrow'))
+    list.append(b)
+  }
+}
+function edit(o){
+  current=o||{name:'',phone:'',design:designs[0],status:'New',owner:'',due:'',notes:'',payment:'Pending',archived:false}
+  const locked=!admin&&done(current)
+  $('orderTitle').textContent=o?'Order #'+o.id:'New order'
+  opts(field('owner'),[['','Unassigned'],...team.filter(t=>t.active||t.login===current.owner).map(t=>[t.login,t.name])])
+  opts(field('status'),admin||locked?states:states.slice(0,4))
+  for(const k of ['name','phone','design','status','owner','due','notes','payment']){
+    field(k).value=current[k]
+    field(k).disabled=locked||(!admin&&!['status','notes'].includes(k))
+  }
+  $('payLabel').hidden=!admin
+  $('save').textContent=admin?'Save order':'Save changes'
+  $('save').hidden=locked
+  $('open').hidden=!o||locked
+  $('open').textContent=o?.saved?'Open CV ↗':'Create CV ↗'
+  $('archiveOrder').hidden=!o||!admin
+  $('archiveOrder').textContent=o?.archived?'Restore order':'Archive order'
+  $('contact').replaceChildren()
+  $('orderUsage').replaceChildren()
+  if(admin&&o){
+    const usage=report.cvs.find(c=>c.cv==='#'+o.id)
+    if(usage)$('orderUsage').append(el('h3','AI usage'),el('p',usageLine(usage)))
+  }
+  $('sourceInfo').replaceChildren()
+  if(o?.expires){
+    $('sourceInfo').append(el('p','Old CV attached until '+date(o.expires)+'. Open the editor and select Import to review it.'))
+    if(admin)$('sourceInfo').append(button('Remove attachment',async()=>{
+      if(!confirm('Permanently remove the original CV?'))return
+      const result=await api('remove-source',{id:o.id,version:o.version})
+      o.version=result.version
+      delete o.expires
+      $('orderUsage').replaceChildren()
+  if(admin&&o){
+    const usage=report.cvs.find(c=>c.cv==='#'+o.id)
+    if(usage)$('orderUsage').append(el('h3','AI usage'),el('p',usageLine(usage)))
+  }
+  $('sourceInfo').replaceChildren()
+      await load()
+    }))
+  }
+  $('history').replaceChildren()
+  if(o){
+    for(const [text,url] of [['Call','tel:'+o.phone],['WhatsApp ↗','https://wa.me/'+o.phone.replace('+','')]]){
+      const a=el('a',text)
+      a.href=url
+      a.target='_blank'
+      a.rel='noreferrer'
+      $('contact').append(a)
+    }
+    $('history').append(el('h3','Activity'))
+    for(const h of o.history){
+      const p=el('p',h.event)
+      p.append(el('small',h.actor+' · '+new Date(h.at).toLocaleString()))
+      $('history').append(p)
+    }
+  }
+  $('drawer').showModal()
+  $('drawer').scrollTop=0
+}
+async function save(open=false,toggle=false){
+  if(!form.reportValidity())return
+  const values={...current,...Object.fromEntries(new FormData(form))}
+  values.phone=values.phone.replace(/[ ()-]/g,'')
+  if(!/^\+?\d{7,15}$/.test(values.phone))return alert('Enter a phone number with country code.')
+  if(toggle)values.archived=!current.archived
+  const id=current.id
+  if(!id||Object.keys(values).some(k=>values[k]!==current[k])){
+    if($('save').disabled)return
+    $('save').disabled=true
+    try{await api('order',values)}finally{$('save').disabled=false}
+  }
+  if(open){location.href='/create?order='+id;return}
+  $('drawer').close()
+  await load()
+  msg(toggle?'Archive updated':'Order saved')
+}
+form.onsubmit=e=>{e.preventDefault();save()}
+$('open').onclick=()=>save(true)
+$('archiveOrder').onclick=()=>save(false,true)
+$('new').onclick=()=>edit()
+document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
+$('archive').onclick=()=>{archive=!archive;metric='';draw()}
+$('filter').onchange=()=>{metric='';draw()}
+$('owner').onchange=$('search').oninput=draw
+$('refresh').onclick=async()=>{await load();msg('Orders refreshed')}
+$('csv').onclick=()=>{
+  const keys=['id','name','phone','design','owner','due','status','payment','source']
+  const quote=v=>'"'+(/^[\s=+@-]/.test(v)?"'":'')+String(v).replaceAll('"','""')+'"'
+  const a=el('a')
+  a.href=URL.createObjectURL(new Blob([[keys.join(','),...rows.map(o=>keys.map(k=>quote(o[k])).join(','))].join('\r\n')],{type:'text/csv'}))
+  a.download='neatcv-orders.csv'
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+function insights(){
+  $('insights').replaceChildren()
+  for(const [title,key,values] of [['Design requests','design',designs],['Order status','status',states],['Payment status','payment',payments],['Order source','source',['Manual','Gallery']]]){
+    const panel=el('div',undefined,'panel pad')
+    panel.append(el('h2',title),el('p','All time · includes archived orders'))
+    for(const v of values){
+      const count=orders.filter(o=>o[key]===v).length
+      const line=el('div',undefined,'row')
+      line.append(el('span',v),el('b',count))
+      const bar=el('progress')
+      bar.max=orders.length||1
+      bar.value=count
+      panel.append(line,bar)
+    }
+    $('insights').append(panel)
+  }
+}
+async function account(action,login,name){
+  if(action!=='add'&&!confirm((action==='reset'?'Replace the password for ':'Change account access for ')+login+'?'))return
+  const result=await api('team',{action,login,name})
+  await load()
+  $('member').reset()
+  if(result.password){
+    $('secret').textContent='Username   '+login+'\nPassword   '+result.password
+    $('credential').showModal()
+  }
+}
+$('member').onsubmit=e=>{
+  e.preventDefault()
+  const {name,login}=Object.fromEntries(new FormData(e.target))
+  account('add',login,name)
+}
+function manage(){
+  $('people').replaceChildren()
+  if(!team.length)$('people').append(el('p','No staff accounts yet.'))
+  for(const t of team){
+    const box=el('div',undefined,'person')
+    const n=orders.filter(o=>o.owner===t.login&&!done(o)&&!o.archived).length
+    box.append(el('b',t.name),el('small',t.login+' · '+n+' open · '+(t.active?'Active':'Disabled')),button('Reset password',()=>account('reset',t.login)),button(t.active?'Disable':'Enable',()=>account('toggle',t.login)))
+    $('people').append(box)
+  }
+  $('phone').value=prefs.phone
+  $('requests').checked=prefs.requests
+  $('uploads').checked=!!prefs.uploads
+  $('visible').replaceChildren()
+  designs.forEach((d,i)=>{
+    const label=el('label',undefined,'check')
+    const input=el('input')
+    input.type='checkbox'
+    input.checked=prefs.visible.includes(d)
+    input.value=d
+    input.style.accentColor=colours[i]
+    label.append(input,d)
+    $('visible').append(label)
+  })
+}
+$('prefs').onsubmit=async e=>{
+  e.preventDefault()
+  const visible=[...$('visible').querySelectorAll(':checked')].map(x=>x.value)
+  if(!visible.length)return alert('Keep at least one design visible.')
+  prefs=await api('settings',{visible,phone:$('phone').value.replace(/[ ()-]/g,''),requests:$('requests').checked,uploads:$('uploads').checked})
+  msg('Gallery settings saved')
+}
+function tab(){
+  const key=admin&&['team','insights','settings'].includes(location.hash.slice(1))?location.hash.slice(1):'orders'
+  for(const b of $('tabs').children){
+    const selected=b.dataset.tab===key
+    b.setAttribute('aria-pressed',selected)
+    $(b.dataset.tab).hidden=!selected
+    if(selected)$('heading').textContent=admin?b.textContent:'My orders'
+    b.onclick=()=>location.hash=b.dataset.tab
+  }
+  $('new').hidden=!admin||key!=='orders'
+}
+window.onhashchange=()=>{
+  tab()
+  if(admin&&location.hash==='#settings'&&!loaded&&savedConfig?.provider&&!$('apiKey').value)discover()
+  if(admin&&location.hash==='#insights')loadUsage()
+}
+async function load(){
+  const data=await api('orders')
+  orders=data.orders
+  team=data.team
+  admin=data.user==='admin'
+  prefs=data.settings
+  $('identity').textContent=admin?(data.local?'Local admin':'Admin workspace'):who(data.user)
+  for(const id of ['tabs','owner','archive','csv'])$(id).hidden=!admin
+  const owner=$('owner').value
+  opts($('owner'),[['','All staff'],...team.map(t=>[t.login,t.name])])
+  $('owner').value=owner
+  if(admin){
+    $('access').textContent=data.local?'Local mode gives this computer admin access. Set ADMIN_PASSWORD and restart before sharing access.':'Individual staff sign in at /jobs with accounts created in Team.'
+    insights()
+    manage()
+    await loadUsage()
+    if(!savedConfig)await aiStatus()
+  }
+  draw()
+  tab()
+}
+opts(field('design'),designs)
+opts(field('payment'),payments)
+opts($('filter'),[['','All statuses'],...states])
+let savedConfig,report,serial=0,wait,loaded=false,prices={},defaults={}
+const selectors=['model','rewrite','fallback']
+const amount=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:6})
+function usageLine(x){
+  const tokens=(x.input+x.output).toLocaleString()
+  const cost=x.missing===x.attempts?'Cost unavailable':amount(x.cost)+' estimated'
+  return tokens+' tokens · '+cost+(x.missing?' · '+x.missing+' unpriced':'')
+}
+async function loadUsage(){
+  report=await api('ai-usage')
+  const panel=el('div',undefined,'panel pad usage')
+  panel.id='usage'
+  panel.append(el('h2','AI usage'),el('p','All time · estimated USD based on saved rates. Missing rates or unreported tokens leave some calls unpriced.'))
+  const total=report.total
+  if(!total.attempts)panel.append(el('strong','No AI requests yet'))
+  else{
+    panel.append(el('strong',usageLine(total)),el('p',total.attempts+' attempts · '+total.retries+' fallback attempts · '+total.failures+' failed'))
+    for(const [title,records] of [['By CV',report.cvs],['By model and task',report.models]]){
+      const group=el('details')
+      group.append(el('summary',title+' ('+records.length+')'))
+      for(const r of records){
+        const line=el('div',undefined,'usageRow')
+        const cv=r.cv?.startsWith('Draft ')?r.cv.slice(0,14):r.cv
+        const order=orders.find(o=>'#'+o.id===r.cv)
+        line.append(el('b',cv?cv+(order?' · '+order.name:''):r.provider+' · '+r.model+' · '+r.task),
+          el('small',usageLine(r)),el('small',r.input.toLocaleString()+' input · '+r.output.toLocaleString()+' output · '+r.attempts+' attempts · '+r.retries+' retries · '+date(r.last)))
+        group.append(line)
+      }
+      panel.append(group)
+    }
+  }
+  $('usage')?.remove()
+  $('insights').prepend(panel)
+}
+function selected(){return [...new Set(selectors.map(id=>$(id).value).filter(Boolean))]}
+function rates(){
+  const ids=selected()
+  $('rates').replaceChildren()
+  let missing=0
+  for(const id of ids){
+    const row=el('div',undefined,'price')
+    const values=prices[id]??defaults[id]??['','','']
+    if(values.some(v=>v===''))missing++
+    row.append(el('b',id))
+    const fields=['Input','Cached input','Output'].map((name,i)=>{
+      const label=el('label',name),box=el('input')
+      Object.assign(box,{type:'number',min:0,max:100000,step:'any',value:values[i],placeholder:'Unset',inputMode:'decimal'})
+      box.oninput=()=>{
+        prices[id]=fields.map(f=>f.value===''?'':Number(f.value))
+        const count=selected().filter(k=>!(prices[k]??defaults[k])||(prices[k]??defaults[k]).some(v=>v==='')).length
+        $('rateBox').querySelector('summary').textContent='Cost estimates · USD per million tokens'+(count?' ('+count+' missing)':'')
+      }
+      label.append(box)
+      row.append(label)
+      return box
+    })
+    $('rates').append(row)
+  }
+  $('rateBox').hidden=!ids.length
+  $('rateBox').querySelector('summary').textContent='Cost estimates · USD per million tokens'+(missing?' ('+missing+' missing)':'')
+  $('calls').textContent=!ids.length?'':$('model').value===$('rewrite').value?'Import and tailor in one call. Fallback retries may add cost.':'Importing and tailoring together uses two calls. Rewriting an existing CV uses one. Fallback retries may add cost.'
+}
+function fallbackOptions(){
+  const old=$('fallback').value
+  const available=Array.from($('model').options,o=>o.value).filter(id=>id&&id!==$('model').value&&id!==$('rewrite').value)
+  opts($('fallback'),[['','Off'],...available])
+  if(available.includes(old))$('fallback').value=old
+  $('fallback').disabled=!available.length
+  rates()
+}
+function resetModels(){
+  loaded=false
+  for(const id of selectors){
+    opts($(id),[['','Waiting for models']])
+    $(id).disabled=true
+  }
+  $('saveAI').disabled=true
+  rates()
+}
+function suggest(list,saved){
+  return [saved,'gpt-5.4-mini','gemini-3.5-flash-lite','gemini-3.5-flash'].find(id=>list.includes(id))||''
+}
+async function discover(){
+  clearTimeout(wait)
+  const ticket=++serial
+  const provider=$('provider').value,key=$('apiKey').value.trim()
+  const same=savedConfig?.provider===provider
+  const previous=loaded?selectors.map(id=>$(id).value):same?[savedConfig.model,savedConfig.rewrite,savedConfig.fallback]:[]
+  resetModels()
+  if(!key&&!same){$('discovery').textContent='Paste a key to load available models automatically.';return}
+  if((provider==='Gemini'&&key.startsWith('sk-'))||(provider==='OpenAI'&&key.startsWith('AIza'))){$('discovery').textContent='This key appears to belong to the other provider. Check your selection.';return}
+  if(key&&key.length<12){$('discovery').textContent='Enter the complete API key.';return}
+  $('discovery').textContent='Loading models from '+provider+'…'
+  try{
+    const result=await api('ai-config',{action:'list',provider,key})
+    if(ticket!==serial)return
+    defaults=result.defaults
+    for(const [i,id] of ['model','rewrite'].entries()){
+      opts($(id),[['','Choose a model'],...result.models])
+      $(id).value=suggest(result.models,previous[i])
+      $(id).disabled=false
+    }
+    fallbackOptions()
+    if(previous[2]&&Array.from($('fallback').options).some(o=>o.value===previous[2]))$('fallback').value=previous[2]
+    rates()
+    loaded=true
+    $('saveAI').disabled=false
+    $('discovery').textContent=result.models.length+' models available'+(previous.some(id=>id&&!result.models.includes(id))?' · Some previous selections are unavailable. Review before saving.':'')
+  }catch(err){if(ticket===serial)$('discovery').textContent=err.message}
+}
+async function aiStatus(){
+  savedConfig=await api('ai-status')
+  const c=savedConfig
+  $('providerStatus').textContent=c.provider?'Active · '+c.provider+' · '+c.model+(c.model!==c.rewrite?' / '+c.rewrite:''):'No AI service connected.'
+  $('provider').value=c.provider||'OpenAI'
+  $('testKey').disabled=$('clearKey').disabled=!c.provider
+  setProvider()
+}
+function setProvider(){
+  serial++
+  clearTimeout(wait)
+  const same=savedConfig?.provider===$('provider').value
+  prices=same?{...savedConfig.rates}:{}
+  $('apiKey').value=''
+  $('apiKey').placeholder=same?'Using saved key · paste to replace':'Paste a provider key'
+  resetModels()
+  $('discovery').textContent=same?'Saved connection':'Paste a key to load models automatically.'
+  if(same&&location.hash==='#settings')discover()
+}
+$('provider').onchange=setProvider
+$('apiKey').oninput=()=>{
+  serial++
+  clearTimeout(wait)
+  resetModels()
+  $('discovery').textContent='Waiting for key…'
+  wait=setTimeout(discover,550)
+}
+$('fetchModels').onclick=discover
+$('model').onchange=$('rewrite').onchange=fallbackOptions
+$('fallback').onchange=rates
+$('providerForm').onsubmit=async e=>{
+  e.preventDefault()
+  if(!loaded||$('saveAI').disabled)return
+  const chosen={}
+  for(const id of selected()){
+    const values=prices[id]??defaults[id]
+    if(!values||values.every(v=>v===''))continue
+    if(values.some(v=>v==='')){
+      $('rateBox').open=true
+      return msg('Complete all three rates or leave the row empty.')
+    }
+    chosen[id]=values
+  }
+  const payload={action:'save',provider:$('provider').value,key:$('apiKey').value.trim(),model:$('model').value,rewrite:$('rewrite').value,fallback:$('fallback').value,rates:chosen}
+  const ticket=++serial
+  $('saveAI').disabled=true
+  try{
+    const c=await api('ai-config',payload)
+    if(ticket!==serial)return
+    savedConfig=c
+    $('apiKey').value=''
+    $('apiKey').placeholder='Using saved key · paste to replace'
+    $('testKey').disabled=$('clearKey').disabled=false
+    $('providerStatus').textContent='Active · '+c.provider+' · '+c.model+(c.model!==c.rewrite?' / '+c.rewrite:'')
+    $('discovery').textContent='Connection and model choices saved.'
+    rates()
+    msg('AI settings saved')
+  }catch(err){$('discovery').textContent=err.message}
+  finally{if(ticket===serial)$('saveAI').disabled=false}
+}
+$('testKey').onclick=async()=>{await api('ai-config',{action:'test'});msg('Saved models are listed for this key')}
+$('clearKey').onclick=async()=>{
+  if(confirm('Remove the saved connection for all staff?')){
+    await api('ai-config',{action:'clear'})
+    await aiStatus()
+  }
+}
+await load()
