@@ -12,11 +12,11 @@ function draftKey(){
 }
 let draftId=draftKey()
 const orderId=Number(new URLSearchParams(location.search).get('order'))
-let version,dirty=false,revision=0
+let cvRev,dirty=false,revision=0,saving=false,queued=false,stopped=false,autoTimer
 let cv=blank(),pending,zoomed=false,timer
 async function api(action,data={}){
   const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-NeatCV':'studio'},body:JSON.stringify(data)})
-  if(!response.ok)throw Error(await response.text())
+  if(!response.ok)throw Object.assign(Error(await response.text()),{status:response.status})
   return action==='pdf'?response.blob():response.json()
 }
 function download(blob,ext){
@@ -32,7 +32,10 @@ function store(){
   if(orderId){
     revision++
     dirty=true
-    $('status').textContent='Unsaved changes · #'+orderId
+    if(stopped)return
+    $('status').textContent='Saving soon… · #'+orderId
+    clearTimeout(autoTimer)
+    autoTimer=setTimeout(()=>persist(true),2500)
     return
   }
   try{localStorage.setItem(key,JSON.stringify({...cv,draftId}));$('status').textContent='Saved on this device'}
@@ -250,10 +253,68 @@ $('export').onclick=async()=>{
   catch(err){alert(err.message)}
   finally{button.disabled=false;button.innerHTML=original}
 }
+// Order autosave: one request at a time, the latest edits are sent when it finishes.
+async function persist(auto){
+  if(!orderId||(auto&&(stopped||!dirty)))return
+  clearTimeout(autoTimer)
+  if(saving){queued=true;return}
+  saving=true
+  const before=revision
+  $('status').textContent='Saving… · #'+orderId
+  try{
+    const result=await api('save-cv',{id:orderId,cvRev,cv,auto})
+    cvRev=result.cvRev
+    stopped=false
+    if(before===revision){
+      dirty=false
+      $('status').textContent=(auto?'All changes saved':'Saved to order')+' · #'+orderId+' · '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
+    }
+  }catch(err){
+    if([403,409].includes(err.status)){
+      stopped=true
+      $('status').textContent='Autosave paused · #'+orderId
+      alert(err.status===409?'This CV was changed in another window or by a colleague. Your edits are still here. Use Files → Save editable file, then reload the page.':err.message)
+    }else{
+      $('status').textContent='Offline · retrying… · #'+orderId
+      if(auto)autoTimer=setTimeout(()=>persist(true),10000)
+      else alert(err.message)
+    }
+  }finally{
+    saving=false
+    if(queued||(dirty&&revision!==before&&!stopped)){queued=false;clearTimeout(autoTimer);autoTimer=setTimeout(()=>persist(true),800)}
+  }
+}
+async function versions(){
+  $('versionList').replaceChildren()
+  $('versionNote').textContent='Loading…'
+  $('history').showModal()
+  try{
+    const {versions:list}=await api('cv-versions',{id:orderId})
+    $('versionNote').textContent=list.length?'Restoring puts an older version in the editor. It is saved automatically, and the current version stays in this list.':'No saved versions yet. Versions are kept when you save and every few minutes while you edit.'
+    for(const v of list){
+      const row=document.createElement('div'),info=document.createElement('span'),go=document.createElement('button')
+      row.className='version'
+      info.textContent=new Date(v.at).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+v.label+' · '+v.actor+'\n'+(v.name||'Untitled')+' · '+v.design
+      go.textContent='Restore'
+      go.onclick=async()=>{
+        if(!confirm('Replace the editor contents with this version?'))return
+        try{
+          const restored=await api('cv-version',{id:orderId,snapshot:v.id})
+          cv=await api('check',restored)
+          $('history').close()
+          fill()
+          store()
+        }catch(err){alert(err.message)}
+      }
+      row.append(info,go)
+      $('versionList').append(row)
+    }
+  }catch(err){$('versionNote').textContent=err.message}
+}
 if(orderId){
   try{
     const job=await api('job',{id:orderId})
-    version=job.order.version
+    cvRev=job.order.cvRev
     if(job.order.expires){
       $('mode').add(new Option('Use the customer’s uploaded CV','order'),0)
       $('mode').value='order'
@@ -266,18 +327,12 @@ if(orderId){
     $('status').textContent='Order #'+orderId
     $('reset').hidden=true
     $('sync').onclick=async()=>{
-      const before=revision
       $('sync').disabled=true
-      try{
-        const result=await api('save-cv',{id:orderId,version,cv})
-        version=result.version
-        if(before===revision){
-          dirty=false
-          $('status').textContent='Saved to order #'+orderId
-        }
-      }catch(err){alert(err.message)}
-      finally{$('sync').disabled=false}
+      stopped=false
+      try{await persist(false)}finally{$('sync').disabled=false}
     }
+    $('versions').onclick=versions
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&dirty)persist(true)})
     window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
   }catch(err){document.body.textContent='Unable to open order. '+err.message;throw err}
 }else try{

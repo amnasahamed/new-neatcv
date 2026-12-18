@@ -27,7 +27,7 @@ try{
   const {password}=await post('team',{action:'add',login,name:'Test staff'})
   const staff='Basic '+Buffer.from(login+':'+password).toString('base64')
   const assigned=await post('order',{...order,owner:login})
-  await post('save-cv',{id,version:assigned.version,cv},staff)
+  await post('save-cv',{id,cvRev:0,cv},staff)
   const saved=await post('job',{id})
   assert.deepEqual(saved.cv,cv)
   await post('remove-source',{id,version:saved.order.version})

@@ -16,7 +16,7 @@
 <main>
  <article>
   <div class="row between"><div><h1>Create CV</h1><small id="status" role="status">New draft</small></div><button id="ai"><svg viewBox="0 0 24 24"><path d="m10 4 2.5 7L19 14l-6.5 2.5L10 23l-2.5-6.5L1 14l6.5-3zM19 1v6m-3-3h6"/></svg>MCP import</button></div>
-  <div id="jobbar" hidden><a id="back" href="/jobs">← Orders</a><button id="sync" class="primary">Save to order</button></div>
+  <div id="jobbar" hidden><a id="back" href="/jobs">← Orders</a><div class="row"><button id="versions">History</button><button id="sync" class="primary">Save to order</button></div></div>
 <button id="extract"><span>↥</span> Import an old CV or tailor this one</button>
 <div class="design"><i id="swatch"></i><label>Design<select id="design"></select></label></div>
   <div id="portrait" hidden>
@@ -43,6 +43,9 @@
  <p>Edits are saved in this browser on this device. Save a file before switching candidates. New CV clears the local draft.</p>
 </dialog>
 <input type="file" accept=".json" id="file" hidden>
+<dialog id="history"><div class="row between"><h2>Version history</h2><button class="close" aria-label="Close">×</button></div>
+ <p id="versionNote"></p><div id="versionList"></div>
+</dialog>
 <dialog id="import"><div class="row between"><h2>MCP import</h2><button class="close" aria-label="Close">×</button></div>
  <p>Ask your connected AI tool to run <b>prepare_cv</b> with the candidate’s verified details. Paste the private code here within 24 hours.</p>
  <label>Review code<input id="code" autocomplete="off" autocapitalize="none" placeholder="16-character code"></label>

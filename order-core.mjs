@@ -11,11 +11,16 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS pieces(id INTEGER,part INTEGER,bytes BLOB,PRIMARY KEY(id,part));
  CREATE TABLE IF NOT EXISTS team(login TEXT PRIMARY KEY, name TEXT, secret TEXT, active INTEGER);
  CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY, data TEXT);
+ CREATE TABLE IF NOT EXISTS snapshots(id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER, at INTEGER, actor TEXT, label TEXT, photo TEXT, cv TEXT);
+ CREATE INDEX IF NOT EXISTS snapshots_order ON snapshots(order_id,id);
+ CREATE TABLE IF NOT EXISTS photos(hash TEXT PRIMARY KEY, data TEXT);
 `)
+const KEEP_SNAPSHOTS=25,SNAPSHOT_GAP=5*60000
 const purge=()=>transaction(()=>{
   const now=Date.now()
   db.prepare('DELETE FROM pieces WHERE id IN (SELECT id FROM uploads WHERE expires<=?)').run(now)
   db.prepare('DELETE FROM uploads WHERE expires<=?').run(now)
+  db.prepare('DELETE FROM photos WHERE hash NOT IN (SELECT photo FROM snapshots WHERE photo IS NOT NULL)').run()
 })
 purge()
 
@@ -65,6 +70,21 @@ function sourceFor(id,user){
     const chunks=db.prepare('SELECT bytes FROM pieces WHERE id=? ORDER BY part').all(id)
     return {kind:upload.kind,source:Buffer.concat([Buffer.from(upload.source),...chunks.map(c=>Buffer.from(c.bytes))]).toString('base64')}
   }
+}
+// Version history: portraits are stored once by hash so repeated snapshots stay small.
+function snapshot(id,cv,actor,label,now){
+  const {photo,...rest}=cv
+  let ref=null
+  if(photo){
+    ref=createHash('sha256').update(photo).digest('hex')
+    db.prepare('INSERT OR IGNORE INTO photos VALUES(?,?)').run(ref,photo)
+  }
+  db.prepare('INSERT INTO snapshots(order_id,at,actor,label,photo,cv) VALUES(?,?,?,?,?,?)').run(id,now,actor,label,ref,JSON.stringify(rest))
+  db.prepare('DELETE FROM snapshots WHERE order_id=? AND id NOT IN (SELECT id FROM snapshots WHERE order_id=? ORDER BY id DESC LIMIT ?)').run(id,id,KEEP_SNAPSHOTS)
+}
+function restoreSnapshot(row){
+  const photo=row.photo?db.prepare('SELECT data FROM photos WHERE hash=?').get(row.photo)?.data||'':''
+  return {...JSON.parse(row.cv),photo}
 }
 function handle(path,data,user,req,send){
   const json=obj=>send(200,JSON.stringify(obj),'application/json')
@@ -137,25 +157,48 @@ function handle(path,data,user,req,send){
   if(!admin&&(old.owner!==user||old.archived))return deny()
   if(path==='/api/job'){
     const cv=JSON.parse(db.prepare('SELECT cv FROM orders WHERE id=?').get(id).cv)
-    return json({order:old,cv,user})
+    return json({order:{...old,cvRev:old.cvRev||0},cv,user})
+  }
+  if(path==='/api/cv-versions'){
+    const list=db.prepare("SELECT id,at,actor,label,json_extract(cv,'$.name') name,json_extract(cv,'$.design') design FROM snapshots WHERE order_id=? ORDER BY id DESC").all(id)
+    return json({versions:list})
+  }
+  if(path==='/api/cv-version'){
+    const row=db.prepare('SELECT photo,cv FROM snapshots WHERE id=? AND order_id=?').get(z.number().int().positive().parse(data.snapshot),id)
+    return row?json(restoreSnapshot(row)):send(404,'Version unavailable.')
+  }
+  const now=Date.now()
+  if(path==='/api/save-cv'){
+    // CV saves use their own revision so autosave does not clash with order edits in the admin drawer.
+    if(data.cvRev!==(old.cvRev||0))return conflict()
+    if(!admin&&['Delivered','Cancelled'].includes(old.status))return deny()
+    const cv=documentSchema.parse(data.cv)
+    if(Buffer.byteLength(JSON.stringify(cv))>1980000)return send(413,'CV is too large. Shorten the text or remove the portrait.')
+    const auto=data.auto===true
+    const info={...old,saved:now,cvRev:(old.cvRev||0)+1}
+    const metadata=info.design!==cv.design||['New','Awaiting details'].includes(info.status)
+    info.design=cv.design
+    if(['New','Awaiting details'].includes(info.status))info.status='In progress'
+    if(metadata)Object.assign(info,{version:old.version+1,updated:now})
+    const latest=old.history[0]
+    if(auto&&latest?.event==='CV autosaved'&&latest.actor===user)info.history=[{...latest,at:now},...old.history.slice(1)]
+    else info.history=[{actor:user,event:auto?'CV autosaved':'CV saved · '+cv.design,at:now},...old.history].slice(0,100)
+    return transaction(()=>{
+      const result=db.prepare('UPDATE orders SET info=?,cv=? WHERE id=? AND info=?').run(JSON.stringify(info),JSON.stringify(cv),id,row.info)
+      if(!result.changes)return conflict()
+      const last=db.prepare('SELECT at FROM snapshots WHERE order_id=? ORDER BY id DESC LIMIT 1').get(id)
+      if(!auto||!last||now-last.at>=SNAPSHOT_GAP)snapshot(id,cv,user,auto?'Autosave':'Saved',now)
+      return json({id,version:info.version,cvRev:info.cvRev})
+    })
   }
   if(data.version!==old.version)return conflict()
-  const now=Date.now()
   const info={...old,updated:now,version:old.version+1}
   let event
-  let cv
   if(path==='/api/remove-source'&&admin){
     db.prepare('DELETE FROM pieces WHERE id=?').run(id)
     db.prepare('DELETE FROM uploads WHERE id=?').run(id)
     delete info.expires
     event='Original CV removed'
-  }else if(path==='/api/save-cv'){
-    cv=documentSchema.parse(data.cv)
-    if(Buffer.byteLength(JSON.stringify(cv))>1980000)return send(413,'CV is too large. Shorten the text or remove the portrait.')
-    info.design=cv.design
-    info.saved=now
-    if(['New','Awaiting details'].includes(info.status))info.status='In progress'
-    event='CV saved · '+cv.design
   }else if(path==='/api/order'){
     const fields=order.parse(data)
     if(!admin){
@@ -173,7 +216,7 @@ function handle(path,data,user,req,send){
   }else return deny()
   if(!admin&&['Delivered','Cancelled'].includes(old.status))return deny()
   info.history=[{actor:user,event,at:now},...old.history].slice(0,100)
-  const result=db.prepare('UPDATE orders SET info=?,cv=coalesce(?,cv) WHERE id=? AND info=?').run(JSON.stringify(info),cv?JSON.stringify(cv):null,id,row.info)
+  const result=db.prepare('UPDATE orders SET info=? WHERE id=? AND info=?').run(JSON.stringify(info),id,row.info)
   if(!result.changes)return conflict()
   return json({id,version:info.version})
 }

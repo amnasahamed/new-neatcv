@@ -88,3 +88,8 @@ h1{font-size:25px}
 #questions:not(:empty){background:#fff3d6;color:#6b471d;padding:13px;border-radius:12px;white-space:pre-wrap}
 #inputs fieldset{border:1px solid #e6e4ec;border-radius:14px;margin:14px 0;min-width:0;padding:0 12px}
 #inputs legend{font-size:13px;color:var(--purple);font-weight:700}
+
+.version{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #0001}
+.version span{white-space:pre-line;font-size:13px}
+.version button{flex:none}
+#versionList{max-height:55dvh;overflow:auto}
