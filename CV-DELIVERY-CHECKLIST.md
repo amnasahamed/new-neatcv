@@ -22,3 +22,14 @@ Use this for every paid CV before marking the order delivered.
 
 - Check the file against the design and photo preference the customer actually picked.
 - Send only the final file(s) to the correct customer, then record delivery. Keep working drafts, customer uploads and backups private; do not leave customer CVs in shared-browser downloads or copy them to an unapproved service.
+
+### A4 and professional printing
+
+- New CVs use **Automatic** pagination (up to six A4 pages). Existing saved limits are preserved. Use **Layout → Maximum length** to choose a strict one- or two-page cap for a specific application.
+- **Compact layout**: Auto only tightens spacing if it saves a page or brings the draft within the selected limit; it never changes type size. Manual exposes the type and spacing sliders. Off restores standard typography without deleting your manual settings.
+- Check the live preview for intact headings, dates, bullets and readable continuation pages. An overflowing draft is never silently cropped or shrunk.
+- Use the normal **Download PDF** for job applications and home/office printing. For a print shop that asks for bleed, choose **Files → Print-shop PDF · 3 mm bleed**. Its media is 216 × 303 mm, with a 210 × 297 mm A4 trim and 3 mm on all sides. Edge colors extend into the bleed; contact details and body text stay inside trim. Print/trim at 100%; this PDF is not a PDF/X or CMYK export.
+
+### Staff AI change requests
+
+Open **Rewrite CV with AI**. Enter the requested wording change, target role, or job description. Confirm you have permission to send the current section text and request to the configured provider. Compare original and proposed wording, verify claims against the source, and apply only the selected sections. The AI does not get the separate name/contact fields or portrait in this flow. Confirm anything that needs a new fact with the client and add it manually.

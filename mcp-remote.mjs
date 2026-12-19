@@ -29,7 +29,7 @@ export function buildServer({call,user,submitDraft,origin}){
     payment:admin?o.payment:undefined,source:o.source,archived:o.archived,cvSaved:!!o.saved,updated:new Date(o.updated).toISOString(),
     attachedCvUntil:o.expires?new Date(o.expires).toISOString():undefined})
   const plainCv=(cv,order)=>cv?{design:cv.design,name:cv.name,role:cv.role,contact:cv.contact,sections:cv.sections,hasPhoto:!!cv.photo,
-    photoFreeVersion:cv.portal,textSize:cv.size,spacing:cv.spacing,pageLimit:cv.pageLimit??1,cvRevision:order.cvRev||0}:null
+    photoFreeVersion:cv.portal,textSize:cv.size,spacing:cv.spacing,compactMode:cv.compactMode??'manual',pageLimit:cv.pageLimit??1,cvRevision:order.cvRev||0}:null
   const editor=id=>origin+'/create?order='+id
   const read={readOnlyHint:true,destructiveHint:false,openWorldHint:false}
 
@@ -108,7 +108,7 @@ export function buildServer({call,user,submitDraft,origin}){
       if(cvRevision!==(order.cvRev||0))return fail('The CV changed since it was read (now revision '+(order.cvRev||0)+'). Read it again, then retry.')
       const current=job.data.cv||{photo:'',portal:false,spacing:5,size:10.5}
       const cv={design:design||current.design||order.design,name,role,contact,sections,photo:current.photo||'',portal:!!current.portal,
-        spacing:current.spacing??5,size:current.size??10.5,pageLimit:current.pageLimit??1,...(current.draftId?{draftId:current.draftId}:{})}
+        spacing:current.spacing??5,size:current.size??10.5,compactMode:current.compactMode??'manual',pageLimit:current.pageLimit??1,...(current.draftId?{draftId:current.draftId}:{})}
       const r=await api('/api/save-cv',{id,cvRev:cvRevision,cv})
       if(!r.ok)return fail(r.message)
       return text({saved:true,id,cvRevision:r.data.cvRev,editorLink:editor(id),note:'Open the editor link to check the page fits and export the PDF.'})

@@ -159,7 +159,7 @@ export class Studio extends DurableObject {
         return json({undo})
       }
       if(path==='/api/check')return json(documentSchema.parse(data))
-      if(path==='/api/pdf')return await browserPdf(documentSchema.parse(data),{binding:this.env.BROWSER,css,launch:binding=>puppeteer.launch(binding),send})
+      if(path==='/api/pdf'||path==='/api/pdf-bleed')return await browserPdf(documentSchema.parse(data),{bleed:path==='/api/pdf-bleed',binding:this.env.BROWSER,css,launch:binding=>puppeteer.launch(binding),send})
       if(path==='/api/extract'&&data.orderSource){
         const source=this.orders.sourceFor(data.orderSource,user)
         if(!source)return send(404,'Original CV unavailable or expired.')

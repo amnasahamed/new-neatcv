@@ -1,4 +1,4 @@
-import {designs,colours,blank,render,paginate} from './render.js'
+import {designs,colours,blank,render,paginate,pageCap} from './render.js'
 const $=id=>document.getElementById(id)
 const css=await (await fetch('/studio/template.css')).text()
 const frame=document.querySelector('iframe')
@@ -23,11 +23,11 @@ function announceSave(message,state='idle'){
 async function api(action,data={}){
   const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-NeatCV':'studio'},body:JSON.stringify(data)})
   if(!response.ok)throw Object.assign(Error(await response.text()),{status:response.status})
-  return action==='pdf'?response.blob():response.json()
+  return action==='pdf'||action==='pdf-bleed'?response.blob():response.json()
 }
-function download(blob,ext){
+function download(blob,ext,suffix=''){
   const a=document.createElement('a')
-  a.download=(cv.name.trim()||'Draft')+' - '+cv.design+'.'+ext
+  a.download=(cv.name.trim()||'Draft')+' - '+cv.design+suffix+'.'+ext
   a.href=URL.createObjectURL(blob)
   document.body.append(a)
   a.click()
@@ -100,16 +100,16 @@ function preview(){
     }
     latestFit=paginate(doc)
     doc.documentElement.classList.add('cv-preview')
-    const limit=cv.pageLimit===2?2:1
+    const limit=pageCap(cv)
     const extra=latestFit.overflow&&!guide
     frame.style.height=Math.max(1123,doc.documentElement.scrollHeight)+'px'
-    const label=guide?'Sample layout':extra?'Over '+limit+' A4 '+(limit===1?'page':'pages'):'A4 · '+latestFit.pages+' '+(latestFit.pages===1?'page':'pages')
+    const label=guide?'Sample layout':extra?'Over '+limit+' A4 '+(limit===1?'page':'pages'):'A4 · '+latestFit.pages+' '+(latestFit.pages===1?'page':'pages')+(latestFit.compact?' · Auto compact':'')
     for(const el of [$('fit'),$('check')]){
       if(el.textContent!==label)el.textContent=label
       el.classList.toggle('warn',extra)
     }
-    $('fitAdvice').textContent=extra?(limit===1?'Allow a second page, tighten section spacing, or trim repeated details. Keep text readable.':'This draft is longer than two pages. Trim repeated details or tighten section spacing.'):'Allow two pages only for CVs that need the space. Exports keep your chosen text size.'
-    $('compact').hidden=!(extra&&cv.spacing>3.5)
+    $('fitAdvice').textContent=extra?(limit<6?'Choose Automatic to let the CV flow, or shorten the content.':'This draft exceeds the automatic page limit, or a block cannot fit. Shorten long fields or split long entries.'):'A4 · 14 mm top/bottom and 16 mm side text margins on standard layouts. Use Files for the print-shop PDF.'
+    $('compact').hidden=!(extra&&cv.compactMode!=='auto')
     scale()
     focusProof()
   }
@@ -140,6 +140,7 @@ $('zoom').onclick=()=>{
   scale()
 }
 function style(){
+  $('manualLayout').hidden=(cv.compactMode??'manual')!=='manual'
   const index=designs.indexOf(cv.design)
   $('swatch').style.color=colours[index]
   $('portrait').hidden=index<5
@@ -150,13 +151,13 @@ function style(){
   $('mm').textContent=cv.spacing+' mm'
 }
 for(const d of designs)$('design').add(new Option(d,d))
-const controls=['name','role','contact','design','portal','size','spacing','pageLimit']
+const controls=['name','role','contact','design','portal','size','spacing','pageLimit','compactMode']
 controls.forEach(k=>$(k).oninput=e=>{
   cv[k]=k==='portal'?e.target.checked:k==='pageLimit'?Number(e.target.value):e.target.type==='range'?e.target.valueAsNumber:e.target.value
   style()
   change()
 })
-$('compact').onclick=()=>{cv.spacing=3.5;$('spacing').value=3.5;style();change()}
+$('compact').onclick=()=>{cv.compactMode='auto';$('compactMode').value='auto';style();change()}
 function sections(open=-1){
   $('sections').replaceChildren()
   cv.sections.forEach((item,i)=>{
@@ -218,7 +219,7 @@ $('add').onclick=$('addLast').onclick=()=>{
   change()
 }
 function fill(){
-  controls.forEach(k=>{if(k==='portal')$(k).checked=cv[k];else $(k).value=k==='pageLimit'?(cv.pageLimit||1):cv[k]})
+  controls.forEach(k=>{if(k==='portal')$(k).checked=cv[k];else $(k).value=k==='pageLimit'?(cv.pageLimit??1):k==='compactMode'?(cv.compactMode??'manual'):cv[k]})
   style()
   sections()
   tab(false)
@@ -354,19 +355,21 @@ function printCV(){
 }
 $('print').onclick=()=>{$('menu').close();if(ready())printCV()}
 $('fallbackPrint').onclick=()=>{$('pdfFallback').close();printCV()}
-$('export').onclick=async()=>{
+async function exportPdf(bleed=false){
   if(!ready())return
-  const button=$('export')
+  const button=$(bleed?'exportBleed':'export')
   const original=button.innerHTML
   button.disabled=true
   button.textContent='Preparing…'
-  try{download(await api('pdf',cv),'pdf')}
+  try{download(await api(bleed?'pdf-bleed':'pdf',cv),'pdf',bleed?'-A4-print-bleed':'')}
   catch(err){
-    if(err.status===503||err.status===429)$('pdfFallback').showModal()
+    if(!bleed&&(err.status===503||err.status===429))$('pdfFallback').showModal()
     else alert(err.message)
   }
   finally{button.disabled=false;button.innerHTML=original}
 }
+$('export').onclick=()=>exportPdf()
+$('exportBleed').onclick=()=>{$('menu').close();exportPdf(true)}
 // Order autosave: one request at a time, the latest edits are sent when it finishes.
 async function persist(auto){
   if(!orderId||(auto&&(stopped||!dirty)))return
@@ -461,8 +464,14 @@ window.addEventListener('pagehide',e=>{
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 fill()
 
-$('extract').onclick=async()=>{
-  if($('runAI').disabled)return alert('An import is still processing. Wait for it to finish before starting another.')
+let aiProvider=''
+async function openSource(current){
+  if($('runAI').disabled)return alert('An AI request is still processing. Wait for it to finish before starting another.')
+  if(current)$('mode').value='current'
+  else if($('mode').value==='current')$('mode').value=$('mode').querySelector('option[value="order"]')?'order':'file'
+  aiProvider=''
+  $('consent').checked=false
+  $('sourceTitle').textContent=current?'Rewrite a CV with AI':'Import or tailor a CV'
   $('sourceDialog').showModal()
   $('sourceForm').hidden=true
   $('connected').textContent='Checking AI connection…'
@@ -474,19 +483,26 @@ $('extract').onclick=async()=>{
       $('connected').textContent='Ask your administrator to connect OpenAI or Gemini in Admin → Settings. You can also use From AI to review drafts Claude or ChatGPT prepared.'
       return
     }
+    aiProvider=provider
     $('connected').textContent=provider+' · '+model+(rewrite!==model?' (read) · '+rewrite+' (rewrite)':'')
-    $('consentLabel').textContent='I have permission to send this CV and job details to '+provider+' for processing.'
     $('sourceForm').hidden=false
     $('mode').onchange()
   }catch(err){$('connected').textContent=err.message}
 }
+$('extract').onclick=()=>openSource(false)
+$('rewriteCV').onclick=()=>openSource(true)
 $('mode').onchange=()=>{
   const mode=$('mode').value
   $('fileLabel').hidden=mode!=='file'
   $('pasteLabel').hidden=mode!=='paste'
   $('original').required=mode==='file'
   $('paste').required=mode==='paste'
-  $('runAI').textContent=mode==='current'?'Tailor and review':'Extract and review'
+  const current=mode==='current'
+  $('changeRequestLabel').hidden=!current
+  $('sourceHelp').textContent=current?'Describe the requested change, or add a target role or job description. Review the suggestions before applying them.':
+    'Leave both fields blank to extract the original details. Add a role or job description to tailor the wording.'
+  $('consentLabel').textContent='I have permission to send '+(current?'CV section text and request details':'this CV and job details')+' to '+aiProvider+' for processing.'
+  $('runAI').textContent=current?'Suggest section edits':'Extract and review'
 }
 function editable(parent,label,value,rows=0,max=12000){
   const wrap=document.createElement('label')
@@ -526,13 +542,83 @@ function verify(data){
   $('verify').showModal()
   $('verify').scrollTop=0
 }
+function reviewSectionEdits(data,snapshot){
+  const list=$('sectionChanges'),form=$('sectionEdits'),apply=$('applySectionEdits')
+  list.replaceChildren()
+  $('sectionConflict').textContent=''
+  $('sectionModels').textContent='Suggested by '+data.models.join(' → ')
+  $('sectionNotes').textContent=data.verify||''
+  const proposals=data.edits.map(edit=>{
+    const original=snapshot.sections[edit.index]
+    const box=document.createElement('fieldset'),legend=document.createElement('legend')
+    legend.textContent=original.title||'Section '+(edit.index+1)
+    const label=document.createElement('label'),selected=document.createElement('input')
+    label.className='check'
+    selected.type='checkbox'
+    selected.checked=true
+    label.append(selected,' Apply this section')
+    const reason=document.createElement('p')
+    reason.className='hint'
+    reason.textContent=edit.reason
+    const grid=document.createElement('div')
+    grid.className='change-grid'
+    editable(grid,'Original wording',original.text,5).readOnly=true
+    const replacement=editable(grid,'Proposed wording',edit.text,5)
+    box.append(legend,label,reason,grid)
+    list.append(box)
+    selected.onchange=replacement.oninput=()=>sync()
+    return {index:edit.index,selected,replacement}
+  })
+  function sync(){
+    apply.disabled=!proposals.some(p=>p.selected.checked)
+      ||proposals.some(p=>p.selected.checked&&!p.replacement.value.trim())
+  }
+  sync()
+  if(!proposals.length){
+    const empty=document.createElement('p')
+    empty.textContent='No section edits were suggested. Your CV is unchanged.'
+    list.append(empty)
+  }
+  form.onsubmit=e=>{
+    e.preventDefault()
+    if(apply.disabled)return
+    if(snapshot.draftId!==draftId||JSON.stringify(snapshot.sections)!==JSON.stringify(cv.sections)){
+      $('sectionConflict').textContent='The CV changed after these suggestions were generated. Close this review and run the request again.'
+      return
+    }
+    const changes=new Map(proposals.filter(p=>p.selected.checked).map(p=>[p.index,p.replacement.value]))
+    cv.sections=cv.sections.map((section,index)=>changes.has(index)?{...section,text:changes.get(index)}:section)
+    $('sectionReview').close()
+    $('sourceForm').reset()
+    fill()
+    store()
+  }
+  $('sourceDialog').close()
+  $('sectionReview').showModal()
+  $('sectionReview').scrollTop=0
+}
+$('sectionReview').addEventListener('close',()=>{
+  $('sectionChanges').replaceChildren()
+  $('sectionNotes').textContent=''
+  $('sectionConflict').textContent=''
+  $('sectionEdits').onsubmit=null
+})
 $('sourceForm').onsubmit=async e=>{
   e.preventDefault()
   const mode=$('mode').value,button=$('runAI')
   const target=$('target').value.trim(),description=$('description').value.trim()
   button.disabled=true
-  $('aiError').textContent='Preparing your draft…'
+  $('aiError').textContent=mode==='current'?'Assessing which sections need changes…':'Preparing your draft…'
   try{
+    if(mode==='current'){
+      const request=$('changeRequest').value.trim()
+      if(!target&&!description&&!request)throw Error('Describe the requested change or add a target role.')
+      if(!cv.sections.some(s=>s.text.trim()))throw Error('First add details to the CV.')
+      const snapshot={draftId,sections:cv.sections.map(s=>({title:s.title,text:s.text}))}
+      const result=await api('extract',{action:'propose-section-edits',...snapshot,orderId,target,description,request,consent:$('consent').checked,provider:aiProvider})
+      if($('sourceDialog').open)reviewSectionEdits(result,snapshot)
+      return
+    }
     let kind='text',source
     if(mode==='file'){
       const file=$('original').files[0]
@@ -547,13 +633,8 @@ $('sourceForm').onsubmit=async e=>{
       })
     }else if(mode==='order')source='attached'
     else if(mode==='paste')source=$('paste').value.trim()
-    else{
-      if(!target&&!description)throw Error('Add a target role or job description to tailor this CV.')
-      if(!cv.sections.some(s=>s.text.trim()))throw Error('First add details to the CV.')
-      source=JSON.stringify({name:cv.name,role:cv.role,contact:cv.contact,sections:cv.sections})
-    }
     if(!source)throw Error('The source is empty.')
-    const data=await api('extract',{draftId,orderId,current:mode==='current',orderSource:mode==='order'?orderId:null,consent:$('consent').checked,kind,source,target,description,provider:$('connected').textContent.split(' · ')[0]})
+    const data=await api('extract',{draftId,orderId,orderSource:mode==='order'?orderId:null,consent:$('consent').checked,kind,source,target,description,provider:aiProvider})
     if($('sourceDialog').open)verify(data)
   }catch(err){$('aiError').textContent=err.message}
   finally{button.disabled=false}

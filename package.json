@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "pdf-lib": "1.17.1",
     "playwright-core": "^1.66.1",
     "saxes": "^6.0.0",
     "yauzl": "^3.4.0",

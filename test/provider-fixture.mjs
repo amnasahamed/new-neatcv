@@ -16,7 +16,12 @@ globalThis.fetch=async(url,options)=>{
   const payload=JSON.parse(options.body)
   if(payload.model==='gpt-down')return new Response('',{status:503})
   if(open?!payload.text.format.strict:!payload.generationConfig.responseJsonSchema)throw Error()
-  if(!options.body.includes('Fictional source')&&!options.body.includes('application/pdf')&&!options.body.includes('Sample Candidate'))throw Error()
-  const text=JSON.stringify({name:'Sample Candidate',role:'Analyst',contact:'Test city',sections:[{title:'Skills',text:'Excel'}],verify:'Confirm dates'})
+  const edit=(open?payload.text.format.schema:payload.generationConfig.responseJsonSchema).properties.edits
+  if(edit&&!options.body.includes('Keep Experience untouched'))throw Error('Missing staff request')
+  if(!edit&&!options.body.includes('Fictional source')&&!options.body.includes('application/pdf')&&!options.body.includes('Sample Candidate'))throw Error()
+  const text=JSON.stringify(edit?{edits:[
+    {index:0,text:'Shorter summary based on verified CV.',reason:'Makes the summary easier to scan.'},
+    {index:1,text:'Alternative experience wording.',reason:'Optional suggestion to review.'}
+  ],verify:''}:{name:'Sample Candidate',role:'Analyst',contact:'Test city',sections:[{title:'Skills',text:'Excel'}],verify:'Confirm dates'})
   return Response.json(open?{usage:{input_tokens:1000,input_tokens_details:{cached_tokens:100},output_tokens:200},output:[{content:[{type:'output_text',text}]}]}:{usageMetadata:{promptTokenCount:1000,totalTokenCount:1200},candidates:[{content:{parts:[{text}]}}]})
 }

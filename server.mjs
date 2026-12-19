@@ -7,7 +7,7 @@ import {oauthRoute} from './oauth-routes.mjs'
 import {galleryPage,robots,sitemap,favicon} from './seo.mjs'
 import {privacyPage,termsPage} from './legal.mjs'
 import {chromium} from 'playwright-core'
-import {render,paginate} from './studio/render.js'
+import {browserPdf} from './cloud/pdf.mjs'
 import {documentSchema,cleanup,retrieve} from './drafts.mjs'
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8')
@@ -75,7 +75,7 @@ http.createServer(async(req,res)=>{
     return res.end()
   }
   if(files.has(path))return send(200,files.get(path),path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':'text/html;charset=utf-8')
-  if(!endpoints.includes(path)&&!['/api/import','/api/pdf','/api/check'].includes(path))return send(404,'Not found')
+  if(!endpoints.includes(path)&&!['/api/import','/api/pdf','/api/pdf-bleed','/api/check'].includes(path))return send(404,'Not found')
   if(req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers['x-neatcv']!=='studio')return send(403,'Invalid request')
   let data
   try{
@@ -102,14 +102,10 @@ http.createServer(async(req,res)=>{
   }catch(err){if(endpoints.includes(path))return send(400,'Check the details and try again.');return send(400,path==='/api/import'?'Invalid or expired review code.':'Check the CV file, name and field lengths.')}
   if(printing)return send(429,'Another PDF is being created. Try again in a moment.')
   printing=true
-  let browser
+  let pdf
   try{
-    browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome'})
-    const page=await browser.newPage({javaScriptEnabled:false})
-    await page.setContent(render(data,css))
-    if((await page.evaluate(paginate)).overflow)return send(422,'This CV exceeds its selected A4 page limit. Select 2 pages or shorten the text and adjust spacing.')
-    const pdf=await page.pdf({format:'A4',preferCSSPageSize:true,printBackground:true})
-    return send(200,pdf,'application/pdf')
-  }catch{return send(503,'PDF export needs Chrome on the server. Use Print from the Files menu instead.')}
-  finally{printing=false;await browser?.close()}
+    pdf=await browserPdf(data,{binding:true,css,send:(status,body,type)=>({status,body,type}),bleed:path==='/api/pdf-bleed',
+      launch:()=>chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome'})})
+  }finally{printing=false}
+  return send(pdf.status,pdf.body,pdf.type)
 }).listen(port,host,()=>console.log('NeatCV Studio http://'+host+':'+port+'/create'))
