@@ -1,7 +1,11 @@
 // Preloaded only in the isolated test server. Never send the fixture to a real provider.
 globalThis.fetch=async(url,options)=>{
+  // Workers with NeatCV's compatibility date accept manual, not error.
+  if(options.redirect!=='manual')throw TypeError('Unsupported redirect mode')
   const open=url.startsWith('https://api.openai.com/v1/')
   if(!open&&!url.startsWith('https://generativelanguage.googleapis.com/v1beta/'))throw Error('Unexpected destination')
+  const credential=open?options.headers.Authorization:options.headers['x-goog-api-key']
+  if(credential?.endsWith('test-redirect-key'))return new Response('',{status:302,headers:{Location:'https://redirect.invalid/'}})
   if(open?options.headers.Authorization!=='Bearer test-provider-key':options.headers['x-goog-api-key']!=='test-provider-key')return new Response('',{status:401})
   if(!options.body){
     if(open)return Response.json({data:['gpt-5.4-mini','gpt-rewriter','gpt-fallback','gpt-image-1','text-embedding-3','gpt-down'].map(id=>({id}))})

@@ -26,6 +26,9 @@ test('admin and assigned staff, customer upload, AI provider boundaries and revi
  assert.equal((await post('ai-config',{action:'test'},staff)).status,403)
  assert.equal((await post('settings',{visible:['Mint','Copper'],phone:'',requests:true,uploads:true})).status,200)
  for(const provider of ['Gemini','OpenAI']){
+   const redirect=await post('ai-config',{action:'list',key:'test-redirect-key',provider})
+   assert.equal(redirect.status,502)
+   assert.equal(await redirect.text(),provider+' redirected the model request. NeatCV did not follow it.')
    const config=await post('ai-config',{action:'save',key:'test-provider-key',provider,model:provider==='OpenAI'?'gpt-5.4-mini':'gemini-test'})
    assert.equal(config.status,200)
    assert.ok(!(await config.text()).includes('test-provider'))

@@ -50,6 +50,11 @@ function endpoint(config){
   const headers=open?{Authorization:'Bearer '+config.key}:{'x-goog-api-key':config.key}
   return {base,headers,open}
 }
+// Workers before compatibility date 2026-12-22 reject redirect:'error'.
+// Inspect the response without following redirects, so provider keys and CVs
+// cannot be forwarded to a redirect target.
+const providerRedirect='manual'
+function redirected(status){return [301,302,303,307,308].includes(status)}
 async function discover(config,request){
   const {base,headers,open}=endpoint(config)
   const ids=new Set(),pages=new Set()
@@ -61,7 +66,8 @@ async function discover(config,request){
     const url=new URL(base+'models')
     if(!open)url.searchParams.set('pageSize','100')
     if(token)url.searchParams.set(open?'after':'pageToken',token)
-    const response=await request(url.href,{headers,signal,redirect:'error'})
+    const response=await request(url.href,{headers,signal,redirect:providerRedirect})
+    if(redirected(response.status))return {error:config.provider+' redirected the model request. NeatCV did not follow it.'}
     if(!response.ok)return {error:'Provider returned '+response.status+'. Check the key, provider and model-list permissions.'}
     const body=await response.json()
     const list=open?body.data:body.models
@@ -155,8 +161,11 @@ return async function ai(path,data,user,send,request=fetch){
       let retry=true,answer
       try{
         const res=await request(url,{method:'POST',headers:{...headers,'Content-Type':'application/json'},
-          signal:AbortSignal.timeout(60000),redirect:'error',body:JSON.stringify(payload)})
-        if(!res.ok){
+          signal:AbortSignal.timeout(60000),redirect:providerRedirect,body:JSON.stringify(payload)})
+        if(redirected(res.status)){
+          entry.outcome='unexpected provider redirect'
+          retry=false
+        }else if(!res.ok){
           entry.outcome='HTTP '+res.status
           retry=[400,404,408,429].includes(res.status)||res.status>=500
         }else{
