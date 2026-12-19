@@ -1,8 +1,9 @@
-import {designs,colours,blank,render,overflow} from './render.js'
+import {designs,colours,blank,render,paginate} from './render.js'
 const $=id=>document.getElementById(id)
 const css=await (await fetch('/studio/template.css')).text()
 const frame=document.querySelector('iframe')
-const key='neatcv.staff.v1'
+try{localStorage.removeItem('neatcv.staff.v1')}catch{}
+let standaloneDirty=false, latestFit={pages:1,overflow:false}
 function draftKey(){
   if(crypto.randomUUID)return crypto.randomUUID()
   const bytes=crypto.getRandomValues(new Uint8Array(16))
@@ -43,8 +44,8 @@ function store(){
     autoTimer=setTimeout(()=>persist(true),2500)
     return
   }
-  try{localStorage.setItem(key,JSON.stringify({...cv,draftId}));announceSave('Saved on this device','saved')}
-  catch{announceSave('Autosave failed · Save a file','warning')}
+  standaloneDirty=true
+  announceSave('Private draft · Not saved','pending')
 }
 function scale(){
   const w=$('surface').clientWidth
@@ -62,12 +63,18 @@ function preview(){
     const doc=frame.contentDocument
     if(!doc.querySelector('main'))return
     frame.style.height='1123px'
-    const extra=overflow(doc)
+    latestFit=paginate(doc)
+    doc.documentElement.classList.add('cv-preview')
+    const limit=cv.pageLimit===2?2:1
+    const extra=latestFit.overflow&&!guide
     frame.style.height=Math.max(1123,doc.documentElement.scrollHeight)+'px'
+    const label=guide?'Sample layout':extra?'Over '+limit+' A4 '+(limit===1?'page':'pages'):'A4 · '+latestFit.pages+' '+(latestFit.pages===1?'page':'pages')
     for(const el of [$('fit'),$('check')]){
-      el.textContent=guide?'Sample layout':extra?'Over one page':'A4 · 1 page'
-      el.classList.toggle('warn',extra&&!guide)
+      if(el.textContent!==label)el.textContent=label
+      el.classList.toggle('warn',extra)
     }
+    $('fitAdvice').textContent=extra?(limit===1?'Allow a second page, tighten section spacing, or trim repeated details. Keep text readable.':'This draft is longer than two pages. Trim repeated details or tighten section spacing.'):'Allow two pages only for CVs that need the space. Exports keep your chosen text size.'
+    $('compact').hidden=!(extra&&cv.spacing>3.5)
     scale()
   }
   frame.srcdoc=render(cv,css,guide)
@@ -103,12 +110,13 @@ function style(){
   $('mm').textContent=cv.spacing+' mm'
 }
 for(const d of designs)$('design').add(new Option(d,d))
-const controls=['name','role','contact','design','portal','size','spacing']
+const controls=['name','role','contact','design','portal','size','spacing','pageLimit']
 controls.forEach(k=>$(k).oninput=e=>{
-  cv[k]=k==='portal'?e.target.checked:e.target.type==='range'?e.target.valueAsNumber:e.target.value
+  cv[k]=k==='portal'?e.target.checked:k==='pageLimit'?Number(e.target.value):e.target.type==='range'?e.target.valueAsNumber:e.target.value
   style()
   change()
 })
+$('compact').onclick=()=>{cv.spacing=3.5;$('spacing').value=3.5;style();change()}
 function sections(open=-1){
   $('sections').replaceChildren()
   cv.sections.forEach((item,i)=>{
@@ -170,7 +178,7 @@ $('add').onclick=$('addLast').onclick=()=>{
   change()
 }
 function fill(){
-  controls.forEach(k=>{if(k==='portal')$(k).checked=cv[k];else $(k).value=cv[k]})
+  controls.forEach(k=>{if(k==='portal')$(k).checked=cv[k];else $(k).value=k==='pageLimit'?(cv.pageLimit||1):cv[k]})
   style()
   sections()
   tab(false)
@@ -251,10 +259,11 @@ $('reset').onclick=()=>{
   draftId=draftKey()
   $('menu').close()
   fill()
-  store()
+  if(orderId)store();else{standaloneDirty=false;announceSave('New private draft')}
 }
 $('save').onclick=()=>{
   download(new Blob([JSON.stringify({...cv,draftId},null,2)],{type:'application/json'}),'json')
+  if(!orderId){standaloneDirty=false;announceSave('Editable copy downloaded','saved')}
   $('menu').close()
 }
 $('open').onclick=()=>$('file').click()
@@ -300,7 +309,10 @@ $('print').onclick=()=>{
   $('menu').close()
   if(!ready())return
   tab(true)
-  frame.addEventListener('load',()=>frame.contentWindow.print(),{once:true})
+  frame.addEventListener('load',()=>{
+    if(latestFit.overflow){$('settings').showModal();return}
+    frame.contentWindow.print()
+  },{once:true})
 }
 $('export').onclick=async()=>{
   if(!ready())return
@@ -394,14 +406,16 @@ if(orderId){
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&dirty)persist(true)})
     window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
   }catch(err){document.body.textContent='Unable to open order. '+err.message;throw err}
-}else try{
-  const saved=localStorage.getItem(key)
-  if(saved){
-    cv=await api('check',JSON.parse(saved))
-    draftId=cv.draftId||draftKey()
-    announceSave('Restored on this device','saved')
-  }
-}catch{announceSave('Could not restore draft','warning')}
+}else{
+  announceSave('Private draft · This tab only')
+  window.addEventListener('beforeunload',e=>{if(standaloneDirty){e.preventDefault();e.returnValue=''}})
+}
+window.addEventListener('pagehide',e=>{
+  if(!e.persisted)return
+  // Don’t keep either an order or a standalone CV visible in the browser Back cache.
+  document.body.hidden=true
+})
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 fill()
 
 $('extract').onclick=async()=>{

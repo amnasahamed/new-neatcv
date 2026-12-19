@@ -7,7 +7,7 @@ import {oauthRoute} from './oauth-routes.mjs'
 import {galleryPage,robots,sitemap,favicon} from './seo.mjs'
 import {privacyPage,termsPage} from './legal.mjs'
 import {chromium} from 'playwright-core'
-import {render,overflow} from './studio/render.js'
+import {render,paginate} from './studio/render.js'
 import {documentSchema,cleanup,retrieve} from './drafts.mjs'
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8')
@@ -107,7 +107,7 @@ http.createServer(async(req,res)=>{
     browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome'})
     const page=await browser.newPage({javaScriptEnabled:false})
     await page.setContent(render(data,css))
-    if(await page.evaluate(overflow))return send(422,'Content exceeds A4. Reduce the spacing or shorten the text.')
+    if((await page.evaluate(paginate)).overflow)return send(422,'This CV exceeds its selected A4 page limit. Select 2 pages or shorten the text and adjust spacing.')
     const pdf=await page.pdf({format:'A4',preferCSSPageSize:true,printBackground:true})
     return send(200,pdf,'application/pdf')
   }catch{return send(503,'PDF export needs Chrome on the server. Use Print from the Files menu instead.')}

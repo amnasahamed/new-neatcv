@@ -19,7 +19,7 @@ async function signIn(page,url,username,password){
  await page.fill('[name=password]',password)
  await Promise.all([page.waitForURL(u=>!u.pathname.startsWith('/login')),page.click('form button')])
 }
-test('staff, MCP, mobile review, editing, reload and PDF', {timeout:90000},async t=>{
+test('staff, MCP, mobile review, private drafts and PDF', {timeout:90000},async t=>{
  const dir=await mkdtemp(join(tmpdir(),'neat-test-'))
  const env={...process.env,NEATCV_INBOX:dir,NEATCV_DATA:dir,STAFF_PASSWORD:'testing',PORT:'39872'}
  const server=spawn(process.execPath,['server.mjs'],{env,stdio:['ignore','pipe','inherit']})
@@ -42,7 +42,9 @@ test('staff, MCP, mobile review, editing, reload and PDF', {timeout:90000},async
  p.setDefaultTimeout(6000)
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))
+ await p.evaluate(()=>localStorage.setItem('neatcv.staff.v1',JSON.stringify({name:'Different candidate'})))
  await p.goto(url+'/create')
+ await p.waitForFunction(()=>localStorage.getItem('neatcv.staff.v1')===null)
  await p.tap('#ai')
  await p.tap('#import details:last-of-type summary')
  await p.fill('#code',code)
@@ -57,8 +59,16 @@ test('staff, MCP, mobile review, editing, reload and PDF', {timeout:90000},async
  await p.check('#portal')
  await p.tap('#view')
  await p.frameLocator('iframe').locator('.a1 li').first().waitFor()
+ assert.equal(await p.evaluate(()=>Object.values(localStorage).some(v=>v.includes('Sample Author'))),false)
+ p.once('dialog',d=>d.accept())
  await p.reload()
- await p.waitForFunction(()=>document.querySelector('#name').value==='Sample Author')
+ await p.waitForFunction(()=>document.querySelector('#design').options.length===10)
+ assert.equal(await p.inputValue('#name'),'')
+ await p.tap('#ai')
+ await p.tap('#import details:last-of-type summary')
+ await p.fill('#code',code)
+ await p.tap('#load')
+ await p.tap('#accept')
  await p.setViewportSize({width:1280,height:840})
  for(const design of designs){
    await p.selectOption('#design',design)
@@ -74,5 +84,11 @@ test('staff, MCP, mobile review, editing, reload and PDF', {timeout:90000},async
  assert.match((await pdf).suggestedFilename(),/Cobalt.pdf/)
  const response=await p.request.post(url+'/api/pdf',{headers:{'x-neatcv':'studio'},data:{...blank(),name:'Test',sections:[{title:'Long',text:'Line\n'.repeat(120)}]}})
  assert.equal(response.status(),422)
+ const dense={...blank(),name:'Sample Candidate',role:'Junior Analyst',sections:[{title:'Relevant experience',text:Array.from({length:43},(_,i)=>'- Item '+(i+1)+' with a short transferable skill.').join('\n')}]}
+ const one=await p.request.post(url+'/api/pdf',{headers:{'x-neatcv':'studio'},data:dense})
+ assert.equal(one.status(),422)
+ const two=await p.request.post(url+'/api/pdf',{headers:{'x-neatcv':'studio'},data:{...dense,pageLimit:2}})
+ assert.equal(two.status(),200)
+ assert.equal(((await two.body()).toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length,2)
  assert.deepEqual(errors,[])
 })

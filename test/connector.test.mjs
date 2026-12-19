@@ -109,11 +109,12 @@ test('remote MCP connector: OAuth discovery, registration, consent, tokens and t
  assert.equal((await call(ac,'list_orders',{search:'asha'})).data.orders[0].assignedTo,'mia')
  assert.equal((await call(ac,'list_orders')).data.total,2)
 
- // Save a CV through the connector; the portrait set in the editor is kept.
+ // Save a CV through the connector; the portrait and page limit set in the editor are kept.
  const photo='data:image/jpeg;base64,'+Buffer.from('portrait').toString('base64')
- await api('save-cv',admin,{id,cvRev:0,cv:{...blank(),design:'Mint',name:'Asha Nair',photo,sections:[{title:'Skills',text:'Excel'}]}})
+ await api('save-cv',admin,{id,cvRev:0,cv:{...blank(),design:'Mint',name:'Asha Nair',photo,pageLimit:2,sections:[{title:'Skills',text:'Excel'}]}})
  const order=await call(ac,'get_order',{id})
  assert.equal(order.data.cv.hasPhoto,true)
+ assert.equal(order.data.cv.pageLimit,2)
  assert.ok(!order.text.includes('base64'))
  const stale=await call(ac,'save_order_cv',{id,cvRevision:0,name:'Asha Nair',role:'Analyst',contact:'Kochi',sections:[{title:'Skills',text:'- SQL'}]})
  assert.equal(stale.error,true)
@@ -122,6 +123,7 @@ test('remote MCP connector: OAuth discovery, registration, consent, tokens and t
  const job=await api('job',admin,{id})
  assert.equal(job.cv.role,'Data Analyst')
  assert.equal(job.cv.photo,photo)
+ assert.equal(job.cv.pageLimit,2)
  assert.equal((await api('cv-versions',admin,{id})).versions.length,2)
  assert.equal((await call(ac,'update_order',{id,status:'Review',notes:'Check dates'})).data.status,'Review')
  assert.equal((await api('job',admin,{id})).order.notes,'Check dates')

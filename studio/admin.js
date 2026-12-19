@@ -127,6 +127,7 @@ function edit(o){
   $('open').hidden=!o||locked
   $('open').textContent=o?.saved?'Open CV ↗':'Create CV ↗'
   $('archiveOrder').hidden=!o||!admin
+  $('eraseOrder').hidden=!o||!admin
   $('archiveOrder').textContent=o?.archived?'Restore order':'Archive order'
   $('contact').replaceChildren()
   $('orderUsage').replaceChildren()
@@ -190,6 +191,32 @@ async function save(open=false,toggle=false){
 form.onsubmit=e=>{e.preventDefault();save()}
 $('open').onclick=()=>save(true)
 $('archiveOrder').onclick=()=>save(false,true)
+let eraseTarget
+$('eraseOrder').onclick=()=>{
+  eraseTarget=current
+  $('eraseSummary').textContent='#'+eraseTarget.id+' · '+eraseTarget.name
+  $('eraseLabel').textContent='Type ERASE '+eraseTarget.id+' to confirm'
+  $('eraseConfirm').value=''
+  $('eraseSubmit').disabled=true
+  $('eraseStatus').textContent=''
+  $('eraseDialog').showModal()
+}
+$('eraseConfirm').oninput=()=>{$('eraseSubmit').disabled=$('eraseConfirm').value!=='ERASE '+eraseTarget?.id}
+$('eraseForm').onsubmit=async e=>{
+  e.preventDefault()
+  if(!$('eraseDialog').open||$('eraseSubmit').disabled||!eraseTarget)return
+  const {id,version,cvRev}=eraseTarget
+  $('eraseSubmit').disabled=true
+  $('eraseStatus').textContent='Erasing the selected order…'
+  try{
+    await api('order',{action:'erase',id,version,cvRev:cvRev||0,confirm:$('eraseConfirm').value})
+    $('eraseDialog').close()
+    $('drawer').close()
+    msg('Order #'+id+' erased from the live studio')
+    await load()
+  }catch(err){$('eraseStatus').textContent=err.message}
+}
+
 $('new').onclick=()=>edit()
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 $('archive').onclick=()=>{archive=!archive;metric='';draw()}
@@ -311,22 +338,73 @@ async function downloadBackup(prefix='neatcv-backup'){
   saveFile(prefix+'-'+new Date().toISOString().slice(0,16).replace(/[T:]/g,'-')+'.json',JSON.stringify(data))
   return data
 }
-$('backup').onclick=async()=>{await downloadBackup();msg('Backup downloaded')}
+$('backup').onclick=async()=>{
+  $('backup').disabled=true
+  try{await downloadBackup();$('backupStatus').textContent='Backup download started.'}
+  catch(err){$('backupStatus').textContent=err.message}
+  finally{$('backup').disabled=false}
+}
 $('restoreFile').onclick=()=>$('backupFile').click()
+let restoringFile,safetyFingerprint
+function readyRestore(){
+  $('restoreSubmit').disabled=!(safetyFingerprint&&$('restoreSaved').checked&&$('restoreConfirm').value==='RESTORE')
+}
 $('backupFile').onchange=async e=>{
   const file=e.target.files[0]
   e.target.value=''
   if(!file)return
-  let data
-  try{data=JSON.parse(await file.text());if(data.format!=='neatcv-backup')throw Error()}
-  catch{return alert('This is not a NeatCV backup file.')}
-  const summary=data.orders.length+' orders and '+data.team.length+' team accounts from '+new Date(data.created).toLocaleString()
-  if(prompt('Restore '+summary+'?\n\nCurrent records will be replaced. Original uploads and CV version history are removed and are NOT included in the pre-restore download.\n\nType RESTORE to continue.')!=='RESTORE')return
-  await downloadBackup('neatcv-before-restore')
-  const result=await api('restore',{confirm:'RESTORE',backup:data})
-  await load()
-  msg('Restored '+result.orders+' orders and '+result.team+' team accounts')
+  $('backupStatus').textContent='Checking restore file…'
+  $('restoreFile').disabled=true
+  try{
+    if(file.size>12*1024*1024)throw Error('The file exceeds the 12 MiB JSON restore limit.')
+    let data
+    try{data=JSON.parse(await file.text())}catch{throw Error('This is not a readable JSON backup.')}
+    const preview=await api('restore',{action:'preview',backup:data})
+    restoringFile=data
+    safetyFingerprint=''
+    $('restoreForm').reset()
+    $('restoreSaved').disabled=true
+    $('restoreStatus').textContent=''
+    $('restoreDownload').disabled=false
+    $('restoreSummary').textContent=new Date(preview.created).toLocaleString()+' · '+preview.orders+' orders · '+preview.team+' staff accounts · '+preview.uploads+' unexpired originals · '+preview.snapshots+' CV versions'
+    $('backupStatus').textContent=''
+    readyRestore()
+    $('restoreDialog').showModal()
+  }catch(err){$('backupStatus').textContent=err.message}
+  finally{$('restoreFile').disabled=false}
 }
+$('restoreDownload').onclick=async()=>{
+  $('restoreDownload').disabled=true
+  try{
+    const backup=await downloadBackup('neatcv-before-restore')
+    safetyFingerprint=backup.fingerprint
+    $('restoreSaved').checked=false
+    $('restoreSaved').disabled=false
+    $('restoreStatus').textContent='Download started. Confirm once you’ve saved the file.'
+    readyRestore()
+  }catch(err){$('restoreStatus').textContent=err.message}
+  finally{$('restoreDownload').disabled=false}
+}
+$('restoreSaved').onchange=$('restoreConfirm').oninput=readyRestore
+$('restoreForm').onsubmit=async e=>{
+  e.preventDefault()
+  if(!$('restoreDialog').open||$('restoreSubmit').disabled||!restoringFile)return
+  $('restoreSubmit').disabled=true
+  $('restoreDownload').disabled=true
+  $('restoreStatus').textContent='Replacing studio records…'
+  try{
+    const result=await api('restore',{backup:restoringFile,confirm:'RESTORE',expectedFingerprint:safetyFingerprint})
+    $('restoreDialog').close()
+    $('backupStatus').textContent='Restored '+result.orders+' orders, '+result.uploads+' original files and '+result.snapshots+' CV versions.'
+    await load()
+  }catch(err){
+    safetyFingerprint=''
+    $('restoreSaved').checked=false
+    $('restoreSaved').disabled=true
+    $('restoreStatus').textContent=err.message
+  }finally{$('restoreDownload').disabled=false;readyRestore()}
+}
+$('restoreDialog').addEventListener('close',()=>{restoringFile=null;safetyFingerprint=''})
 async function googleStatus(){
   try{
     const s=await (await fetch('/auth/status')).json()
@@ -360,11 +438,11 @@ async function rewind(payload,done){
 $('pitrRestore').onclick=async()=>{
   const at=new Date($('pitrTime').value).getTime()
   if(!at)return alert('Choose a date and time.')
-  if(prompt('Rewind ALL studio data to '+new Date(at).toLocaleString()+'?\nChanges made after that time will disappear (you can undo this).\n\nType RESTORE to continue.')!=='RESTORE')return
+  if(prompt('Rewind ALL studio data to '+new Date(at).toLocaleString()+'?\nChanges made after that time will disappear. Previously erased records can come back; reapply erasures before reopening the studio.\n\nType RESTORE to continue.')!=='RESTORE')return
   await rewind({action:'restore',at},'Restore started')
 }
 $('pitrUndo').onclick=async()=>{
-  if(!confirm('Undo the last restore and return to the data from just before it?'))return
+  if(!confirm('Undo the last restore and return to the data from just before it? Reapply any customer erasures after restoring.'))return
   const bookmark=localStorage.getItem('neatcv.undo')
   await rewind({action:'undo',bookmark},'Undo started')
   localStorage.removeItem('neatcv.undo')

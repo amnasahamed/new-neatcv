@@ -8,6 +8,7 @@ db.exec(`
 
  CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY AUTOINCREMENT, info TEXT NOT NULL, cv TEXT);
  CREATE TABLE IF NOT EXISTS uploads(id INTEGER PRIMARY KEY, expires INTEGER, kind TEXT, source BLOB);
+ CREATE TABLE IF NOT EXISTS erased_orders(id INTEGER NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(id,created));
  CREATE TABLE IF NOT EXISTS pieces(id INTEGER,part INTEGER,bytes BLOB,PRIMARY KEY(id,part));
  CREATE TABLE IF NOT EXISTS team(login TEXT PRIMARY KEY, name TEXT, secret TEXT, active INTEGER);
  CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY, data TEXT);
@@ -244,39 +245,116 @@ function restoreSnapshot(row){
   const photo=row.photo?db.prepare('SELECT data FROM photos WHERE hash=?').get(row.photo)?.data||'':''
   return {...JSON.parse(row.cv),photo}
 }
-// Full data export: orders with their CVs, team accounts (password hashes only), settings and AI usage.
-// Customer uploads, version history and the encrypted AI key are not included.
+// A JSON export is intentionally bounded; do not create a file this studio cannot restore.
+// Estimate before loading large blobs. The final serialized size is the authoritative check.
+const BACKUP_LIMIT=12*1024*1024
+const sumBytes=(table,cols,where='')=>db.prepare('SELECT COALESCE(SUM('+cols.map(c=>'COALESCE(length(CAST('+c+' AS BLOB)),0)').join('+')+'),0) n FROM '+table+where).get().n
+const tooLarge='The studio is too large for the 12 MiB JSON backup. No file or restore was created. Use your administrator’s storage backup instead.'
+const unavailable=(status,message)=>Object.assign(new Error(message),{backupStatus:status})
+const digest=o=>createHash('sha256').update(JSON.stringify(o)).digest('hex')
+const uploadKinds=['pdf','docx','png','jpg','jpeg','txt']
+function uploadBytes(source,id){
+  return Buffer.concat([Buffer.from(source),...db.prepare('SELECT bytes FROM pieces WHERE id=? ORDER BY part').all(id).map(p=>Buffer.from(p.bytes))])
+}
+function insertUpload(id,expires,kind,bytes){
+  db.prepare('INSERT INTO uploads VALUES(?,?,?,?)').run(id,expires,kind,bytes.subarray(0,1000000))
+  for(let offset=1000000;offset<bytes.length;offset+=1000000){
+    db.prepare('INSERT INTO pieces VALUES(?,?,?)').run(id,offset,bytes.subarray(offset,offset+1000000))
+  }
+}
 function backup(){
-  return {format:'neatcv-backup',version:1,created:new Date().toISOString(),
+  const now=Date.now()
+  const live=' WHERE expires>'+now
+  const originals=sumBytes('uploads',['source'],live)+sumBytes('pieces',['bytes'],' WHERE id IN (SELECT id FROM uploads'+live+')')
+  const total=Math.ceil(originals*4/3)+sumBytes('orders',['info','cv'])+sumBytes('snapshots',['cv'])+sumBytes('photos',['data'],' WHERE hash IN (SELECT photo FROM snapshots)')
+  if(total>=BACKUP_LIMIT)throw unavailable(413,tooLarge)
+  const payload={format:'neatcv-backup',version:2,
     orders:db.prepare('SELECT id,info,cv FROM orders ORDER BY id').all().map(r=>({id:r.id,info:JSON.parse(r.info),cv:r.cv?JSON.parse(r.cv):null})),
     team:db.prepare('SELECT login,name,secret,active FROM team ORDER BY login').all(),
     profiles:db.prepare('SELECT login,email,last_seen FROM team_profile ORDER BY login').all(),
-    settings:settings(),
+    settings:{...settings(),uploads:!!settings().uploads},
     adminEmails:db.prepare('SELECT email FROM admin_emails ORDER BY email').all().map(r=>r.email),
-    usage:db.prepare('SELECT at,cv,provider,model,task,fallback,outcome,input,cached,output,cost FROM ai_usage ORDER BY id').all()}
+    usage:db.prepare('SELECT at,cv,provider,model,task,fallback,outcome,input,cached,output,cost FROM ai_usage ORDER BY id').all(),
+    uploads:db.prepare('SELECT id,expires,kind,source FROM uploads WHERE expires>? ORDER BY id').all(now).map(u=>({id:u.id,expires:u.expires,kind:u.kind,source:uploadBytes(u.source,u.id).toString('base64')})),
+    snapshots:db.prepare('SELECT id,order_id,at,actor,label,photo,cv FROM snapshots ORDER BY id').all().map(s=>({...s,cv:JSON.parse(s.cv)})),
+    photos:db.prepare('SELECT hash,data FROM photos WHERE hash IN (SELECT photo FROM snapshots) ORDER BY hash').all()
+  }
+  const exported={...payload,created:new Date(now).toISOString(),fingerprint:digest(payload)}
+  if(Buffer.byteLength(JSON.stringify(exported))+512>BACKUP_LIMIT)throw unavailable(413,tooLarge)
+  return exported
 }
+const positive=z.number().int().positive()
+const stamp=z.number().int().nonnegative()
+const photoRef=z.string().regex(/^[0-9a-f]{64}$/)
 const backupSchema=z.object({
-  format:z.literal('neatcv-backup'),version:z.literal(1),
-  orders:z.array(z.object({id:z.number().int().positive(),info:z.object({name:z.string(),phone:z.string(),design:z.string(),status:z.string(),version:z.number(),history:z.array(z.any())}).passthrough(),cv:documentSchema.nullable()})),
-  team:z.array(z.object({login:z.string().regex(/^[a-z][a-z0-9_-]{2,29}$/),name:z.string().max(80),secret:z.string().regex(/^[0-9a-f]{64}$/),active:z.number().int()})),
-  profiles:z.array(z.object({login:z.string(),email:z.string().nullable(),last_seen:z.number().nullable()})).default([]),
-  adminEmails:z.array(z.email()).default([]),
-  settings:z.object({phone:z.string(),visible:z.array(z.enum(designs)).min(1),requests:z.boolean(),uploads:z.boolean().default(false)}),
+  format:z.literal('neatcv-backup'),version:z.literal(2),
+  orders:z.array(z.object({id:positive,info:order.extend({
+    source:z.enum(['Manual','Gallery']),version:positive,created:stamp,updated:stamp,
+    history:z.array(z.object({at:stamp,actor:z.string(),event:z.string()})),
+    expires:stamp.optional(),cvRev:stamp.optional(),saved:stamp.optional()
+  }),cv:documentSchema.nullable()})),
+  team:z.array(z.object({login:z.string().regex(/^[a-z][a-z0-9_-]{2,29}$/),name:z.string().max(80),secret:photoRef,active:z.union([z.literal(0),z.literal(1)])})),
+  profiles:z.array(z.object({login:z.string(),email:z.string().nullable(),last_seen:z.number().nullable()})),
+  adminEmails:z.array(z.email()),
+  settings:z.object({phone:z.union([phone,z.literal('')]),visible:z.array(z.enum(designs)).min(1).max(10),requests:z.boolean(),uploads:z.boolean()}),
   usage:z.array(z.object({at:z.number(),cv:z.string().nullable(),provider:z.string(),model:z.string(),task:z.string(),fallback:z.number(),outcome:z.string(),
-    input:z.number().nullable(),cached:z.number().nullable(),output:z.number().nullable(),cost:z.number().nullable()})).default([])
+    input:z.number().nullable(),cached:z.number().nullable(),output:z.number().nullable(),cost:z.number().nullable()})),
+  uploads:z.array(z.object({id:positive,expires:stamp,kind:z.enum(uploadKinds),source:z.string().min(4).max(6990508)})),
+  snapshots:z.array(z.object({id:positive,order_id:positive,at:stamp,actor:z.string().max(80),label:z.string().max(30),photo:photoRef.nullable(),cv:documentSchema.omit({photo:true})})),
+  photos:z.array(z.object({hash:photoRef,data:documentSchema.shape.photo})),
+  created:z.iso.datetime(),fingerprint:photoRef
 })
-function restore(input){
-  const b=backupSchema.parse(input)
-  transaction(()=>{
+function parseBackup(input){
+  if(input?.format==='neatcv-backup'&&input.version===1)throw unavailable(400,'Version 1 backups omit originals and CV history and cannot replace the studio. Keep the file; ask your administrator about migration.')
+  if(!input||Buffer.byteLength(JSON.stringify(input))+512>BACKUP_LIMIT)throw unavailable(413,tooLarge)
+  const result=backupSchema.safeParse(input)
+  if(!result.success)throw unavailable(400,'Use a complete version 2 NeatCV backup.')
+  const b=result.data
+  const {created,fingerprint,...payload}=input
+  if(digest(payload)!==fingerprint)throw unavailable(400,'The backup does not match its original content. Choose the unmodified downloaded file.')
+  const distinct=(xs,field)=>new Set(xs.map(x=>x[field])).size===xs.length
+  const orders=new Set(b.orders.map(o=>o.id))
+  const photos=new Set(b.photos.map(o=>o.hash))
+  const usable=b.uploads.every(u=>{
+    const bytes=Buffer.from(u.source,'base64')
+    return orders.has(u.id)&&bytes.length>0&&bytes.length<=5242880&&bytes.toString('base64')===u.source
+  })
+  if(!distinct(b.orders,'id')||!distinct(b.uploads,'id')||!distinct(b.snapshots,'id')||!distinct(b.photos,'hash')||
+    !distinct(b.team,'login')||!distinct(b.profiles,'login')||new Set(b.adminEmails).size!==b.adminEmails.length||
+    !usable||!b.snapshots.every(s=>orders.has(s.order_id)&&(!s.photo||photos.has(s.photo)))||
+    !b.photos.every(p=>p.data&&createHash('sha256').update(p.data).digest('hex')===p.hash)){
+    throw unavailable(400,'The backup has missing, duplicate, or invalid records. Nothing was changed.')
+  }
+  return b
+}
+function restoreSummary(b){
+  return {created:b.created,orders:b.orders.length,team:b.team.length,uploads:b.uploads.filter(u=>u.expires>Date.now()).length,snapshots:b.snapshots.length}
+}
+function checkErased(b){
+  const erased=db.prepare('SELECT 1 FROM erased_orders WHERE id=? AND created=?')
+  if(b.orders.some(o=>erased.get(o.id,o.info.created)))throw unavailable(409,'This backup contains an order erased in this studio. Use a newer backup that does not contain it.')
+}
+function restore(b,expectedFingerprint){
+  return transaction(()=>{
+    checkErased(b)
+    if(backup().fingerprint!==expectedFingerprint)throw unavailable(409,'The studio changed after the safety copy was downloaded. Restart the restore to make a fresh copy.')
+    const retained=b.uploads.filter(u=>u.expires>Date.now())
+    const expiries=new Map(retained.map(u=>[u.id,u.expires]))
     for(const table of ['orders','team','team_profile','settings','ai_usage','snapshots','photos','pieces','uploads','admin_emails'])db.prepare('DELETE FROM '+table).run()
     for(const e of b.adminEmails)db.prepare('INSERT INTO admin_emails VALUES(?)').run(e)
-    for(const o of b.orders)db.prepare('INSERT INTO orders(id,info,cv) VALUES(?,?,?)').run(o.id,JSON.stringify({...o.info,expires:undefined}),o.cv?JSON.stringify(o.cv):null)
-    for(const t of b.team)db.prepare('INSERT INTO team VALUES(?,?,?,?)').run(t.login,t.name,t.secret,t.active?1:0)
+    for(const o of b.orders)db.prepare('INSERT INTO orders(id,info,cv) VALUES(?,?,?)').run(o.id,JSON.stringify({...o.info,expires:expiries.get(o.id)}),o.cv?JSON.stringify(o.cv):null)
+    for(const t of b.team)db.prepare('INSERT INTO team VALUES(?,?,?,?)').run(t.login,t.name,t.secret,t.active)
     for(const p of b.profiles)db.prepare('INSERT INTO team_profile VALUES(?,?,?)').run(p.login,p.email,p.last_seen)
     db.prepare('INSERT INTO settings VALUES(1,?)').run(JSON.stringify(b.settings))
     for(const u of b.usage)db.prepare('INSERT INTO ai_usage VALUES(NULL,?,?,?,?,?,?,?,?,?,?,?)').run(u.at,u.cv,u.provider,u.model,u.task,u.fallback,u.outcome,u.input,u.cached,u.output,u.cost)
+    for(const p of b.photos)db.prepare('INSERT INTO photos(hash,data) VALUES(?,?)').run(p.hash,p.data)
+    for(const s of b.snapshots)db.prepare('INSERT INTO snapshots(id,order_id,at,actor,label,photo,cv) VALUES(?,?,?,?,?,?,?)').run(s.id,s.order_id,s.at,s.actor,s.label,s.photo,JSON.stringify(s.cv))
+    for(const u of retained)insertUpload(u.id,u.expires,u.kind,Buffer.from(u.source,'base64'))
+    db.prepare("DELETE FROM sessions WHERE login!='admin'").run()
+    db.prepare("DELETE FROM oauth_tokens WHERE login!='admin'").run()
+    db.prepare("DELETE FROM oauth_codes WHERE login!='admin'").run()
+    return restoreSummary(b)
   })
-  return {orders:b.orders.length,team:b.team.length}
 }
 // CV drafts prepared by an AI assistant (MCP prepare_cv). Kept 24 hours; listed to the
 // person who made them (admins see all), and openable by anyone holding the code.
@@ -321,7 +399,7 @@ function handle(path,data,user,req,send){
     if(!prefs.requests||!prefs.visible.includes(entry.design))return send(400,'This design is unavailable. Please refresh.')
     if(!data.upload)return json({id:create(entry,'Gallery','Customer')})
     if(!prefs.uploads||data.consent!==true)return send(400,'CV uploads unavailable. Refresh and try again.')
-    const kind=z.enum(['pdf','docx','png','jpg','jpeg','txt']).parse(data.upload.kind)
+    const kind=z.enum(uploadKinds).parse(data.upload.kind)
     const bytes=Buffer.from(z.string().parse(data.upload.source),'base64')
     const valid=kind==='pdf'?bytes.subarray(0,5).toString()==='%PDF-':kind==='docx'?bytes.subarray(0,2).toString()==='PK':
       kind==='txt'?!bytes.includes(0):kind==='png'?bytes.subarray(1,4).toString()==='PNG':bytes[0]===255&&bytes[1]===216
@@ -329,10 +407,7 @@ function handle(path,data,user,req,send){
     const expires=Date.now()+7*86400000
     return transaction(()=>{
       const id=create({...entry,expires},'Gallery','Customer')
-      db.prepare('INSERT INTO uploads VALUES(?,?,?,?)').run(id,expires,kind,bytes.subarray(0,1000000))
-      for(let offset=1000000;offset<bytes.length;offset+=1000000){
-        db.prepare('INSERT INTO pieces VALUES(?,?,?)').run(id,offset,bytes.subarray(offset,offset+1000000))
-      }
+      insertUpload(id,expires,kind,bytes)
       return json({id})
     })
   }
@@ -359,11 +434,20 @@ function handle(path,data,user,req,send){
     })
     return json({emails:[...new Set(emails)]})
   }
-  if(path==='/api/backup'&&admin)return json(backup())
-  if(path==='/api/restore'&&admin){
-    if(data.confirm!=='RESTORE')return send(400,'Confirmation missing.')
-    const counts=restore(data.backup)
-    return json(counts)
+  if((path==='/api/backup'||path==='/api/restore')&&admin){
+    try{
+      if(path==='/api/backup')return json(backup())
+      const b=parseBackup(data.backup)
+      if(data.action==='preview'){
+        checkErased(b)
+        return json(restoreSummary(b))
+      }
+      if(data.confirm!=='RESTORE'||!photoRef.safeParse(data.expectedFingerprint).success)return send(400,'Confirmation and a fresh safety backup are required.')
+      return json(restore(b,data.expectedFingerprint))
+    }catch(err){
+      if(err.backupStatus)return send(err.backupStatus,err.message)
+      throw err
+    }
   }
   if(path==='/api/team'&&admin){
     const login=z.string().regex(/^[a-z][a-z0-9_-]{2,29}$/).parse(data.login)
@@ -424,6 +508,21 @@ function handle(path,data,user,req,send){
   if(!row)return send(404,'Order unavailable.')
   const old=unpack(row)
   if(!admin&&(old.owner!==user||old.archived))return deny()
+  if(path==='/api/order'&&data.action==='erase'){
+    if(!admin)return deny()
+    if(data.confirm!=='ERASE '+id)return send(400,'Confirm this exact order number.')
+    if(data.version!==old.version||data.cvRev!==(old.cvRev||0))return conflict()
+    return transaction(()=>{
+      if(!db.prepare('DELETE FROM orders WHERE id=? AND info=?').run(id,row.info).changes)return conflict()
+      db.prepare('INSERT OR IGNORE INTO erased_orders(id,created) VALUES(?,?)').run(id,old.created)
+      db.prepare('DELETE FROM snapshots WHERE order_id=?').run(id)
+      db.prepare('DELETE FROM photos WHERE NOT EXISTS(SELECT 1 FROM snapshots WHERE photo=photos.hash)').run()
+      db.prepare('DELETE FROM pieces WHERE id=?').run(id)
+      db.prepare('DELETE FROM uploads WHERE id=?').run(id)
+      db.prepare('DELETE FROM ai_usage WHERE cv=?').run('#'+id)
+      return json({id,erased:true})
+    })
+  }
   if(path==='/api/job'){
     const cv=JSON.parse(db.prepare('SELECT cv FROM orders WHERE id=?').get(id).cv)
     return json({order:{...old,cvRev:old.cvRev||0},cv,user})
@@ -504,6 +603,7 @@ function usageKey(data,user){
   if(user==='admin'||(item.owner===user&&!item.archived&&!['Delivered','Cancelled'].includes(item.status)))return '#'+id
 }
 function recordUsage({cv,provider,model,task,fallback,outcome,input,cached,output,cost}){
+  if(typeof cv==='string'&&cv.startsWith('#')&&!db.prepare('SELECT 1 FROM orders WHERE id=?').get(Number(cv.slice(1))))return
   db.prepare('INSERT INTO ai_usage VALUES(NULL,?,?,?,?,?,?,?,?,?,?,?)')
     .run(Date.now(),cv,provider,model,task,Number(fallback),outcome,input,cached,output,cost)
 }

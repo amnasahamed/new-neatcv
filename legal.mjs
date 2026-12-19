@@ -63,7 +63,8 @@ export function privacyPage(origin,settings){
 <ul>
 <li>Uploaded CV files are deleted automatically after 7 days, or sooner if our team removes them.</li>
 <li>Order records and prepared CVs are kept so that we can deliver and revise your CV, until you ask us to delete them.</li>
-<li>Our hosting keeps recovery copies of stored data for up to 30 days.</li>
+<li>Our hosting keeps recovery copies of stored data for up to 30 days. Deletion from the active studio does not immediately remove those copies. We apply deletion requests again if a recovery brings the information back.</li>
+<li>Copies exported from the studio and information shared with providers are handled separately under our retention process and the providers’ data policies.</li>
 </ul>
 <h2>Security</h2>
 <p>Our website uses HTTPS. The studio is available only to signed-in team members, and access to orders is limited to the people working on them. No method of storage or transfer is completely secure, but we take reasonable steps to protect your information.</p>
