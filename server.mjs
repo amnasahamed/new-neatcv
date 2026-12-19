@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {sourceFor,handle,identify,settings,local,core} from './orders.mjs'
 import {authRoute} from './auth-routes.mjs'
 import {galleryPage,robots,sitemap,favicon} from './seo.mjs'
+import {privacyPage,termsPage} from './legal.mjs'
 import {chromium} from 'playwright-core'
 import {render,overflow} from './studio/render.js'
 import {documentSchema,cleanup,retrieve} from './drafts.mjs'
@@ -36,6 +37,8 @@ http.createServer(async(req,res)=>{
   const path=req.url.split('?')[0]
   const origin=(req.headers['x-forwarded-proto']==='https'?'https':'http')+'://'+(req.headers.host||host+':'+port)
   if(path==='/')return send(200,galleryPage(gallery,origin,settings()),'text/html;charset=utf-8')
+  if(path==='/privacy')return send(200,privacyPage(origin,settings()),'text/html;charset=utf-8')
+  if(path==='/terms')return send(200,termsPage(origin,settings()),'text/html;charset=utf-8')
   if(path==='/robots.txt')return send(200,robots(origin))
   if(path==='/sitemap.xml')return send(200,sitemap(origin),'application/xml;charset=utf-8')
   if(path==='/favicon.svg')return send(200,favicon,'image/svg+xml')

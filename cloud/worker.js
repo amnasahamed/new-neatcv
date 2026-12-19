@@ -7,6 +7,7 @@ import {createAI} from '../ai-core.mjs'
 import {createOrders} from '../order-core.mjs'
 import {authRoute} from '../auth-routes.mjs'
 import {galleryPage,robots,sitemap,favicon} from '../seo.mjs'
+import {privacyPage,termsPage} from '../legal.mjs'
 import loginPage from '../studio/login.html?raw'
 import {fields,documentSchema} from '../schema.mjs'
 import {blank,render,overflow} from '../studio/render.js'
@@ -189,6 +190,10 @@ export default {
       return new Response(image.body,{status:image.status,headers:{'Content-Type':'image/jpeg','Cache-Control':'public, max-age=86400'}})
     }
     const studio=ctx.exports.Studio.getByName('neatcv')
+    if(path==='/privacy'||path==='/terms'){
+      const settings=await studio.gallerySettings()
+      return send(200,(path==='/privacy'?privacyPage:termsPage)(url.origin,settings),'text/html;charset=utf-8',{'Cache-Control':'public, max-age=300'})
+    }
     if(path==='/'||path==='/index.html'){
       if(path==='/index.html')return Response.redirect(url.origin+'/',301)
       const [asset,settings]=await Promise.all([env.ASSETS.fetch(new URL('/',request.url)),studio.gallerySettings()])

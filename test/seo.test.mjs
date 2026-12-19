@@ -38,6 +38,15 @@ test('gallery metadata, structured data, robots and sitemap',{timeout:20000},asy
  assert.equal(image.headers.get('content-type'),'image/jpeg')
  assert.ok((await image.arrayBuffer()).byteLength>10000)
  assert.match(await (await fetch(url+'/favicon.svg')).text(),/<svg/)
+ assert.match(page,/href="\/privacy">Privacy Policy/)
+ assert.match(page,/href="\/terms">Terms of Service/)
+ for(const [path,title] of [['/privacy','Privacy Policy'],['/terms','Terms of Service']]){
+   const legal=await fetch(url+path)
+   assert.equal(legal.status,200)
+   assert.equal(legal.headers.get('x-robots-tag'),null)
+   assert.match(await legal.text(),new RegExp('<h1>'+title+'</h1>'))
+ }
+ assert.match(await (await fetch(url+'/sitemap.xml')).text(),/\/privacy<\/loc>/)
  for(const path of ['/login','/admin','/create']){
    assert.equal((await fetch(url+path,{redirect:'manual'})).headers.get('x-robots-tag'),'noindex, nofollow',path)
  }

@@ -45,7 +45,8 @@ export function robots(origin){
 }
 export function sitemap(origin){
   return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'+
-    '<url><loc>'+origin+'/</loc><changefreq>weekly</changefreq><priority>1.0</priority><image:image><image:loc>'+origin+'/og-image.jpg</image:loc></image:image></url>\n</urlset>\n'
+    '<url><loc>'+origin+'/</loc><changefreq>weekly</changefreq><priority>1.0</priority><image:image><image:loc>'+origin+'/og-image.jpg</image:loc></image:image></url>\n'+
+    '<url><loc>'+origin+'/privacy</loc><priority>0.3</priority></url>\n<url><loc>'+origin+'/terms</loc><priority>0.3</priority></url>\n</urlset>\n'
 }
 export const favicon='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect x="3" y="5" width="22" height="28" rx="5" transform="rotate(-12 14 19)" fill="#b6a6ff"/><rect x="10" y="2" width="23" height="29" rx="5" fill="#6743e9"/><path stroke="white" stroke-width="2.4" d="M16 10h11M16 16h11M16 22h6"/></svg>'
 // The gallery page with metadata for this address. Pages stay usable offline because the placeholder is only a comment.
