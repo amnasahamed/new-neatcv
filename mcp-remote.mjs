@@ -15,7 +15,9 @@ export function buildServer({call,user,submitDraft,origin}){
   const server=new McpServer({name:'neatcv',version:'2.0.0'},{instructions:
     'NeatCV studio: CV orders and CV documents. Signed in as '+(admin?'an admin':'staff member "'+user+'"')+'. '+
     'Use only facts the customer supplied; never invent qualifications, employers, dates or results. Saved CVs keep a version history that staff can restore in the editor.'})
-  const text=value=>({content:[{type:'text',text:typeof value==='string'?value:JSON.stringify(value,null,2)}]})
+  // Objects also go out as structuredContent, which ChatGPT and newer clients read directly.
+  const text=value=>typeof value==='string'?{content:[{type:'text',text:value}]}:
+    {content:[{type:'text',text:JSON.stringify(value,null,2)}],structuredContent:Array.isArray(value)?{items:value}:value}
   const fail=message=>({content:[{type:'text',text:message}],isError:true})
   async function api(path,data){
     const {status,body}=await call(path,data)
@@ -58,6 +60,31 @@ export function buildServer({call,user,submitDraft,origin}){
       const o=r.data.order
       return text({...summary(o),notes:o.notes,activity:o.history.slice(0,15).map(h=>({at:new Date(h.at).toISOString(),by:h.actor,event:h.event})),
         cv:plainCv(r.data.cv,o),editorLink:editor(id)})
+    })
+
+  // Standard search/fetch pair (the shape ChatGPT deep research and company knowledge use).
+  server.registerTool('search',{title:'Search orders',annotations:read,
+    description:'Search CV orders by customer name, phone or order number. Returns ids to pass to fetch.',
+    inputSchema:{query:z.string().max(200).describe('Name, phone or order number')}},
+    async({query})=>{
+      const r=await api('/api/orders')
+      if(!r.ok)return fail(r.message)
+      const words=String(query).toLowerCase().replace(/#/g,'').split(/\s+/).filter(Boolean)
+      const rows=r.data.orders.filter(o=>!o.archived||words.length).filter(o=>words.every(w=>String(o.id)===w||(o.name+' '+o.phone+' '+o.design+' '+o.status).toLowerCase().includes(w)))
+      return text({results:rows.slice(0,20).map(o=>({id:'order-'+o.id,title:'#'+o.id+' '+o.name+' · '+o.status,url:editor(o.id)}))})
+    })
+  server.registerTool('fetch',{title:'Fetch order',annotations:read,
+    description:'Fetch the full text of an order and its CV by id from search (for example "order-12").',
+    inputSchema:{id:z.string().max(40)}},
+    async({id})=>{
+      const n=Number(String(id).replace(/^order-/,''))
+      if(!Number.isInteger(n)||n<1)return fail('Unknown id. Use an id from search.')
+      const r=await api('/api/job',{id:n})
+      if(!r.ok)return fail(r.message)
+      const o=r.data.order,cv=r.data.cv
+      const body=['Order #'+n+' · '+o.name+' · '+o.phone,'Status: '+o.status+(o.owner?' · Assigned to '+o.owner:'')+(o.due?' · Due '+o.due:''),
+        o.notes?'Notes: '+o.notes:'',cv?['','CV ('+cv.design+')',cv.name,cv.role,cv.contact,...cv.sections.map(x=>'\n'+x.title+'\n'+x.text)].join('\n'):'No CV saved yet.'].filter(Boolean).join('\n')
+      return text({id:'order-'+n,title:'#'+n+' '+o.name,text:body,url:editor(n),metadata:{status:o.status,design:o.design,assignedTo:o.owner||null}})
     })
 
   if(admin)server.registerTool('list_team',{title:'List team',annotations:read,description:'List staff accounts with their open order counts.'},
@@ -119,11 +146,11 @@ export function buildServer({call,user,submitDraft,origin}){
 
   server.registerTool('prepare_cv',{title:'Prepare a CV draft',
     annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false},
-    description:'Create a standalone CV draft (not tied to an order) for staff to review in the NeatCV editor. It appears straight away under "From Claude" in the studio for the signed-in person, and the returned link opens it in one tap. Valid 24 hours. To fill an existing order instead, use save_order_cv. '+FORMAT,
+    description:'Create a standalone CV draft (not tied to an order) for staff to review in the NeatCV editor. It appears straight away under "From AI" in the studio for the signed-in person, and the returned link opens it in one tap. Valid 24 hours. To fill an existing order instead, use save_order_cv. '+FORMAT,
     inputSchema:{...fields,name:fields.name.trim().min(1)}},
     async data=>{
       const code=await submitDraft(data)
-      return text('Draft ready for review: '+origin+'/create?draft='+code+'\nShare this link with the user: it opens the draft in the NeatCV editor. It is also listed under "From Claude" in the studio for 24 hours.')
+      return text('Draft ready for review: '+origin+'/create?draft='+code+'\nShare this link with the user: it opens the draft in the NeatCV editor. It is also listed under "From AI" in the studio for 24 hours.')
     })
   return server
 }

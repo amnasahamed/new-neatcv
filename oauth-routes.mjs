@@ -9,16 +9,24 @@ const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GE
 const json=(data,status=200,extra={})=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store',...cors,...extra}})
 const escape=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const MAX_CLIENTS=500
+const AUTH_METHODS=['none','client_secret_post','client_secret_basic']
 
 function loopback(uri){
   try{const u=new URL(uri);return u.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname)}catch{return false}
 }
+// Desktop apps (Cursor, VS Code, Windsurf…) may return through their own URL scheme (RFC 8252 §7.1).
+const BLOCKED_SCHEMES=['http:','javascript:','data:','file:','vbscript:','about:','blob:','ftp:','ws:','wss:','chrome:','view-source:','mailto:','tel:','sms:','intent:','content:','resource:']
+function appScheme(uri){
+  try{const u=new URL(uri);return u.protocol!=='https:'&&!BLOCKED_SCHEMES.includes(u.protocol)&&/^[a-z][a-z0-9+.-]*:$/.test(u.protocol)}catch{return false}
+}
 function allowedRedirect(uri){
   try{
     const u=new URL(uri)
-    return !u.hash&&(u.protocol==='https:'||loopback(uri))
+    return !u.hash&&(u.protocol==='https:'||loopback(uri)||appScheme(uri))
   }catch{return false}
 }
+// Assistants whose sign-in return address is shown on the consent page without a warning.
+const KNOWN_HOSTS={'claude.ai':'Claude','claude.com':'Claude','chatgpt.com':'ChatGPT','chat.openai.com':'ChatGPT','platform.openai.com':'OpenAI','vscode.dev':'VS Code','insiders.vscode.dev':'VS Code'}
 // Exact match, except loopback redirects may use any port (RFC 8252).
 function matches(registered,uri){
   if(registered.includes(uri))return true
@@ -56,8 +64,9 @@ export async function oauthRoute(core,request,{sessionUser,basicUser,mcpContext}
   if(path==='/.well-known/oauth-authorization-server'||path==='/.well-known/openid-configuration'){
     return json({issuer:origin,authorization_endpoint:origin+'/oauth/authorize',token_endpoint:origin+'/oauth/token',registration_endpoint:origin+'/oauth/register',
       revocation_endpoint:origin+'/oauth/revoke',response_types_supported:['code'],grant_types_supported:['authorization_code','refresh_token'],
-      code_challenge_methods_supported:['S256'],token_endpoint_auth_methods_supported:['none'],revocation_endpoint_auth_methods_supported:['none'],
-      scopes_supported:['neatcv','offline_access']})
+      code_challenge_methods_supported:['S256'],token_endpoint_auth_methods_supported:AUTH_METHODS,revocation_endpoint_auth_methods_supported:AUTH_METHODS,
+      authorization_response_iss_parameter_supported:true,scopes_supported:['neatcv','offline_access'],
+      service_documentation:origin+'/privacy',op_policy_uri:origin+'/privacy',op_tos_uri:origin+'/terms'})
   }
 
   if(path==='/oauth/register'&&method==='POST'){
@@ -65,14 +74,16 @@ export async function oauthRoute(core,request,{sessionUser,basicUser,mcpContext}
     try{body=await request.json()}catch{return json({error:'invalid_client_metadata',error_description:'Send JSON.'},400)}
     const redirects=Array.isArray(body.redirect_uris)?body.redirect_uris.map(String):[]
     if(!redirects.length||redirects.length>10||!redirects.every(allowedRedirect))
-      return json({error:'invalid_redirect_uri',error_description:'Use https redirect URIs, or http on localhost.'},400)
-    if(body.token_endpoint_auth_method&&body.token_endpoint_auth_method!=='none')
-      return json({error:'invalid_client_metadata',error_description:'Only public clients (token_endpoint_auth_method "none") are supported.'},400)
+      return json({error:'invalid_redirect_uri',error_description:'Use https redirect URIs, http on localhost, or an app URL scheme.'},400)
+    const method=body.token_endpoint_auth_method||'none'
+    if(!AUTH_METHODS.includes(method))
+      return json({error:'invalid_client_metadata',error_description:'Supported token_endpoint_auth_method values: '+AUTH_METHODS.join(', ')+'.'},400)
     if(core.oauth.clientCount()>=MAX_CLIENTS)return json({error:'temporarily_unavailable',error_description:'Too many registered clients.'},503)
     const name=String(body.client_name||'MCP client').slice(0,80)
-    const {id,created}=core.oauth.register(name,redirects)
+    const {id,created,secret}=core.oauth.register(name,redirects,method!=='none')
     return json({client_id:id,client_id_issued_at:Math.floor(created/1000),client_name:name,redirect_uris:redirects,
-      grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:'none'},201)
+      grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:method,
+      ...(secret?{client_secret:secret,client_secret_expires_at:0}:{})},201)
   }
 
   if(path==='/oauth/authorize'){
@@ -103,8 +114,9 @@ export async function oauthRoute(core,request,{sessionUser,basicUser,mcpContext}
       return back({code:core.oauth.issueCode({client:client.id,redirect,challenge:params.get('code_challenge'),resource,login:user})})
     }
     const hidden=[...params].map(([k,v])=>'<input type="hidden" name="'+escape(k)+'" value="'+escape(v)+'">').join('')
-    const host=new URL(redirect).host
-    const known=['claude.ai','claude.com'].includes(host)||loopback(redirect)
+    const target=new URL(redirect)
+    const host=appScheme(redirect)?target.protocol.slice(0,-1)+' (an app on this device)':target.host
+    const known=!!KNOWN_HOSTS[target.host]||loopback(redirect)
     return page('Connect',`<h1>Connect to NeatCV</h1>
 <p><span class="app">${escape(client.name)}</span> wants to access the NeatCV studio as <b>${escape(user)}</b>.</p>
 <p>It will return to <span class="host">${escape(host)}</span>.</p>${known?'':'<p class="warn">Only continue if you just added this connector yourself.</p>'}
@@ -114,8 +126,16 @@ export async function oauthRoute(core,request,{sessionUser,basicUser,mcpContext}
 
   if(path==='/oauth/token'&&method==='POST'){
     const form=new URLSearchParams(await request.text())
-    const clientId=form.get('client_id')
-    if(!core.oauth.client(clientId))return json({error:'invalid_client'},401)
+    // Client credentials: client_secret_basic (Authorization header) or client_secret_post / public (form).
+    let clientId=form.get('client_id'),secret=form.get('client_secret')
+    const basic=(request.headers.get('Authorization')||'').match(/^Basic\s+(.+)$/i)
+    if(basic){
+      try{
+        const [u,...rest]=atob(basic[1]).split(':')
+        clientId=decodeURIComponent(u);secret=decodeURIComponent(rest.join(':'))
+      }catch{return json({error:'invalid_client'},401)}
+    }
+    if(!core.oauth.authenticate(clientId,secret))return json({error:'invalid_client'},401,{'WWW-Authenticate':'Basic realm="NeatCV"'})
     const target=(form.get('resource')||resource).replace(/\/$/,'')
     if(target!==resource&&target!==origin)return json({error:'invalid_target'},400)
     if(form.get('grant_type')==='authorization_code'){

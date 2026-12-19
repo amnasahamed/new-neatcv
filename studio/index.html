@@ -15,7 +15,7 @@
 <nav><button id="edit" aria-pressed="true">Edit</button><button id="view" aria-pressed="false">Preview</button></nav>
 <main>
  <article>
-  <div class="row between"><div><h1>Create CV</h1><small id="status" role="status">New draft</small></div><button id="ai"><svg viewBox="0 0 24 24"><path d="m10 4 2.5 7L19 14l-6.5 2.5L10 23l-2.5-6.5L1 14l6.5-3zM19 1v6m-3-3h6"/></svg>From Claude<span id="draftCount" hidden></span></button></div>
+  <div class="row between"><div><h1>Create CV</h1><small id="status" role="status">New draft</small></div><button id="ai"><svg viewBox="0 0 24 24"><path d="m10 4 2.5 7L19 14l-6.5 2.5L10 23l-2.5-6.5L1 14l6.5-3zM19 1v6m-3-3h6"/></svg>From AI<span id="draftCount" hidden></span></button></div>
   <div id="jobbar" hidden><a id="back" href="/jobs">← Orders</a><div class="row"><button id="versions">History</button><button id="sync" class="primary">Save to order</button></div></div>
 <button id="extract"><span>↥</span> Import an old CV or tailor this one</button>
 <div class="design"><i id="swatch"></i><label>Design<select id="design"></select></label></div>
@@ -46,15 +46,32 @@
 <dialog id="history"><div class="row between"><h2>Version history</h2><button class="close" aria-label="Close">×</button></div>
  <p id="versionNote"></p><div id="versionList"></div>
 </dialog>
-<dialog id="import"><div class="row between"><h2>From Claude</h2><button class="close" aria-label="Close">×</button></div>
- <p class="hint">Ask Claude: <i>“Make a NeatCV draft for …”</i> with the candidate’s details. It shows up here, ready to review.</p>
+<dialog id="import"><div class="row between"><h2>From AI</h2><button class="close" aria-label="Close">×</button></div>
+ <p class="hint">Ask Claude or ChatGPT: <i>“Make a NeatCV draft for …”</i> with the candidate’s details. It shows up here, ready to review.</p>
  <div id="draftList" aria-live="polite"></div>
- <details id="connect"><summary>Connect Claude <small>· one time</small></summary>
-  <ol>
-   <li>Copy the connector link <span class="copyrow"><code id="mcpUrl"></code><button type="button" id="copyMcp">Copy</button></span></li>
-   <li><a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Open Claude → Connectors</a>, choose <b>Add custom connector</b> and paste it.</li>
-   <li>Press <b>Connect</b>, sign in here and tap <b>Allow</b>. No keys or codes needed.</li>
+ <details id="connect"><summary>Connect your AI <small>· one time</small></summary>
+  <p class="copyrow"><code id="mcpUrl"></code><button type="button" id="copyMcp">Copy link</button></p>
+  <div class="apps" role="tablist">
+   <button type="button" role="tab" aria-selected="true" data-app="claude">Claude</button>
+   <button type="button" role="tab" aria-selected="false" data-app="chatgpt">ChatGPT</button>
+   <button type="button" role="tab" aria-selected="false" data-app="other">Other apps</button>
+  </div>
+  <ol data-steps="claude">
+   <li><a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Open Claude → Connectors</a> and choose <b>Add custom connector</b>.</li>
+   <li>Name it <b>NeatCV</b>, paste the link and select <b>Add</b>, then <b>Connect</b>.</li>
+   <li>Sign in here and tap <b>Allow</b>. Works on web, desktop and the mobile app.</li>
   </ol>
+  <ol data-steps="chatgpt" hidden>
+   <li><a href="https://chatgpt.com/#settings/Connectors" target="_blank" rel="noopener">Open ChatGPT settings</a> → <b>Apps</b> → <b>Advanced settings</b> and turn on <b>Developer mode</b>.</li>
+   <li>Choose <b>Create</b> (or <b>Add custom MCP server</b>), name it <b>NeatCV</b>, paste the link and pick <b>OAuth</b> authentication.</li>
+   <li>Select <b>Create</b>, sign in here and tap <b>Allow</b>. In a chat, pick NeatCV from the <b>+</b> menu or type <b>@NeatCV</b>.</li>
+  </ol>
+  <ol data-steps="other" hidden>
+   <li>Any app that supports remote MCP with sign-in works: Cursor, VS Code, Windsurf, Gemini CLI, Claude Code and more.</li>
+   <li>Add a remote (HTTP) MCP server with the link above. No API key or header is needed.</li>
+   <li>The app opens a sign-in window: sign in here and tap <b>Allow</b>.</li>
+  </ol>
+  <p class="fine">Each person signs in with their own account, so the AI sees only what they can see. Admins can disconnect anyone by disabling or resetting their account.</p>
  </details>
  <details><summary>Have a review code?</summary>
   <label>Review code<input id="code" autocomplete="off" autocapitalize="none" placeholder="16-character code"></label>

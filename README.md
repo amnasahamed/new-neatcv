@@ -61,7 +61,7 @@ The client can call **list_designs** and **prepare_cv**. Try this prompt with fi
 
 > Use NeatCV prepare_cv to make a Mint draft for Priya Kumar, a data analyst in Kochi. Include Excel and SQL under Skills. Use only these facts. Return the review code.
 
-On the phone or desktop open **/create → From Claude**, enter the code under **Have a review code?** and review the draft before selecting **Use this draft**. Only share candidate data with an approved AI service and with permission. The MCP server cannot read active staff drafts or send messages. It writes new drafts to ~/.neatcv-inbox. Both processes can use a shared private NEATCV_INBOX directory instead. Codes can be reused for 24 hours. Expired drafts are rejected and cleaned up at server startup, hourly while running, or on the next submission. Treat codes as private.
+On the phone or desktop open **/create → From AI**, enter the code under **Have a review code?** and review the draft before selecting **Use this draft**. Only share candidate data with an approved AI service and with permission. The MCP server cannot read active staff drafts or send messages. It writes new drafts to ~/.neatcv-inbox. Both processes can use a shared private NEATCV_INBOX directory instead. Codes can be reused for 24 hours. Expired drafts are rejected and cleaned up at server startup, hourly while running, or on the next submission. Treat codes as private.
 
 ## Phone access and hosting
 

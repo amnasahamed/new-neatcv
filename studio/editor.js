@@ -187,7 +187,7 @@ $('photo').onchange=async e=>{
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 $('files').onclick=()=>$('menu').showModal()
 $('layout').onclick=()=>$('settings').showModal()
-// Drafts Claude prepared through the NeatCV connector (prepare_cv) for this person.
+// Drafts an AI assistant (Claude, ChatGPT…) prepared through the NeatCV connector (prepare_cv) for this person.
 let drafts=[]
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'}
 async function loadDrafts(){
@@ -198,7 +198,7 @@ async function loadDrafts(){
   list.replaceChildren()
   if(!drafts.length){
     const p=document.createElement('p');p.className='empty'
-    p.textContent='No drafts from Claude in the last 24 hours.'
+    p.textContent='No AI drafts in the last 24 hours.'
     list.append(p);$('connect').open=true;return
   }
   for(const d of drafts){
@@ -219,8 +219,13 @@ $('mcpUrl').textContent=location.origin+'/mcp'
 $('copyMcp').onclick=async()=>{
   try{await navigator.clipboard.writeText(location.origin+'/mcp');$('copyMcp').textContent='Copied ✓'}
   catch{getSelection().selectAllChildren($('mcpUrl'))}
-  setTimeout(()=>$('copyMcp').textContent='Copy',2000)
+  setTimeout(()=>$('copyMcp').textContent='Copy link',2000)
 }
+document.querySelectorAll('.apps button').forEach(tab=>tab.onclick=()=>{
+  document.querySelectorAll('.apps button').forEach(t=>t.setAttribute('aria-selected',String(t===tab)))
+  document.querySelectorAll('[data-steps]').forEach(ol=>ol.hidden=ol.dataset.steps!==tab.dataset.app)
+})
+if(/ChatGPT|OpenAI/i.test(document.referrer))document.querySelector('[data-app=chatgpt]').click()
 $('ai').onclick=()=>{$('connect').open=false;loadDrafts();$('import').showModal()}
 addEventListener('focus',loadDrafts)
 loadDrafts()
@@ -400,7 +405,7 @@ $('extract').onclick=async()=>{
   try{
     const {provider,model,rewrite}=await api('ai-status')
     if(!provider){
-      $('connected').textContent='Ask your administrator to connect OpenAI or Gemini in Admin → Settings. You can also use From Claude to review drafts Claude prepared.'
+      $('connected').textContent='Ask your administrator to connect OpenAI or Gemini in Admin → Settings. You can also use From AI to review drafts Claude or ChatGPT prepared.'
       return
     }
     $('connected').textContent=provider+' · '+model+(rewrite!==model?' (read) · '+rewrite+' (rewrite)':'')

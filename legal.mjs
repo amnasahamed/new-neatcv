@@ -48,12 +48,12 @@ export function privacyPage(origin,settings){
 <p>We do not sell your personal information, and we do not use it for advertising. This website does not use advertising or analytics trackers.</p>
 <h2>AI processing</h2>
 <p>To speed up CV preparation, our team may use an AI service, OpenAI or Google Gemini, to read an old CV or to tailor wording for a job. When you upload a CV, you are asked for permission first, and our team confirms permission before any processing. The AI provider handles this content under its own data policies.</p>
-<p>Our team may also use an AI assistant, such as Claude by Anthropic, connected to our studio to help manage orders and draft CVs. Only signed-in team members can connect one, and it can see only what that team member can see. Order details and CV content shared with the assistant are handled under the assistant provider's data policies.</p>
+<p>Our team may also use an AI assistant, such as Claude by Anthropic or ChatGPT by OpenAI, connected to our studio to help manage orders and draft CVs. Only signed-in team members can connect one, and it can see only what that team member can see. Order details and CV content shared with the assistant are handled under the assistant provider's data policies.</p>
 <h2>Service providers</h2>
 <ul>
 <li><b>Cloudflare</b> hosts this website and stores order data.</li>
 <li><b>OpenAI or Google</b> process CV content only when AI processing is used as described above.</li>
-<li><b>Anthropic</b> (Claude) or another AI assistant our team connects may process order and CV details our team works on with it.</li>
+<li><b>Anthropic</b> (Claude), <b>OpenAI</b> (ChatGPT) or another AI assistant our team connects may process order and CV details our team works on with it.</li>
 <li><b>Google</b> provides optional sign-in for our team members. It shares only their email address with us.</li>
 <li><b>WhatsApp</b> (Meta) handles any messages you send us there, under its own terms.</li>
 </ul>

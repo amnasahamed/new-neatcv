@@ -28,19 +28,25 @@ test('remote MCP connector: OAuth discovery, registration, consent, tokens and t
  assert.equal(prm.resource,url+'/mcp')
  const as=await (await fetch(prm.authorization_servers[0]+'/.well-known/oauth-authorization-server')).json()
  assert.deepEqual(as.code_challenge_methods_supported,['S256'])
+ assert.equal(as.authorization_response_iss_parameter_supported,true)
+ assert.deepEqual(as.token_endpoint_auth_methods_supported,['none','client_secret_post','client_secret_basic'])
  assert.equal((await fetch(url+'/oauth/register',{method:'OPTIONS'})).headers.get('access-control-allow-origin'),'*')
 
  // Registration
  const bad=await fetch(as.registration_endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({redirect_uris:['http://evil.example/cb']})})
  assert.equal(bad.status,400)
+ for(const uri of ['javascript:alert(1)','data:text/html,x','file:///etc/passwd'])
+   assert.equal((await fetch(as.registration_endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({redirect_uris:[uri]})})).status,400)
+ const desktop=await fetch(as.registration_endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({client_name:'Cursor',redirect_uris:['cursor://anysphere.cursor-mcp/oauth/callback']})})
+ assert.equal(desktop.status,201)
  const redirect='https://claude.ai/api/mcp/auth_callback'
  const reg=await (await fetch(as.registration_endpoint,{method:'POST',headers:{'content-type':'application/json'},
    body:JSON.stringify({client_name:'Claude',redirect_uris:[redirect],token_endpoint_auth_method:'none'})})).json()
  assert.match(reg.client_id,/^ncv_/)
 
- async function authorize(cookie,{uri=redirect,decision='allow',origin=url}={}){
+ async function authorize(cookie,{uri=redirect,decision='allow',origin=url,client=reg.client_id}={}){
    const verifier=randomBytes(32).toString('base64url')
-   const q=new URLSearchParams({response_type:'code',client_id:reg.client_id,redirect_uri:uri,code_challenge:createHash('sha256').update(verifier).digest('base64url'),
+   const q=new URLSearchParams({response_type:'code',client_id:client,redirect_uri:uri,code_challenge:createHash('sha256').update(verifier).digest('base64url'),
      code_challenge_method:'S256',state:'xyz',resource:url+'/mcp',scope:'neatcv'})
    const consent=await fetch(as.authorization_endpoint+'?'+q,{headers:{cookie},redirect:'manual'})
    if(!cookie)return {consent}
@@ -94,7 +100,7 @@ test('remote MCP connector: OAuth discovery, registration, consent, tokens and t
  }
  const ac=await connect(rotated.access_token)
  const tools=(await ac.listTools()).tools.map(x=>x.name).sort()
- assert.deepEqual(tools,['create_order','get_order','list_designs','list_orders','list_team','prepare_cv','save_order_cv','update_order'])
+ assert.deepEqual(tools,['create_order','fetch','get_order','list_designs','list_orders','list_team','prepare_cv','save_order_cv','search','update_order'])
  assert.equal((await ac.listTools()).tools.find(x=>x.name==='list_orders').annotations.readOnlyHint,true)
  const {password}=await api('team',admin,{action:'add',login:'mia',name:'Mia'})
  const created=await call(ac,'create_order',{customer:'Asha Nair',phone:'+919876543210',design:'Mint',assignedTo:'mia'})
@@ -126,6 +132,35 @@ test('remote MCP connector: OAuth discovery, registration, consent, tokens and t
  assert.equal(listed.length,1)
  assert.deepEqual([listed[0].code,listed[0].name,listed[0].role,listed[0].owner],[draftCode,'Draft Person','Clerk','admin'])
  assert.equal((await api('import',admin,{code:draftCode})).name,'Draft Person')
+
+ // ChatGPT-style client: registers with a client secret, returns via chatgpt.com, sends client_secret_basic.
+ const gptRedirect='https://chatgpt.com/connector_platform_oauth_redirect'
+ const gpt=await (await fetch(as.registration_endpoint,{method:'POST',headers:{'content-type':'application/json'},
+   body:JSON.stringify({client_name:'ChatGPT',redirect_uris:[gptRedirect],token_endpoint_auth_method:'client_secret_basic',grant_types:['authorization_code','refresh_token']})})).json()
+ assert.equal(gpt.token_endpoint_auth_method,'client_secret_basic')
+ assert.ok(gpt.client_secret)
+ const ga=await authorize(admin,{uri:gptRedirect,client:gpt.client_id})
+ assert.ok(!ga.html.includes('Only continue if'))
+ const gback=new URL(ga.post.headers.get('location'))
+ assert.equal(gback.searchParams.get('iss'),url)
+ const gform={grant_type:'authorization_code',code:gback.searchParams.get('code'),redirect_uri:gptRedirect,code_verifier:ga.verifier,resource:url+'/mcp'}
+ const basicAuth=secret=>'Basic '+Buffer.from(gpt.client_id+':'+secret).toString('base64')
+ const gtok=f=>fetch(as.token_endpoint,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded',authorization:basicAuth(f)},body:new URLSearchParams(gform)})
+ assert.equal((await gtok('wrong')).status,401)
+ assert.equal((await token({...gform,client_id:gpt.client_id})).status,401)
+ const ga2=await authorize(admin,{uri:gptRedirect,client:gpt.client_id})
+ gform.code=new URL(ga2.post.headers.get('location')).searchParams.get('code');gform.code_verifier=ga2.verifier
+ const gtokens=await (await gtok(gpt.client_secret)).json()
+ assert.ok(gtokens.access_token)
+ const gpost=await (await token({grant_type:'refresh_token',refresh_token:gtokens.refresh_token,client_id:gpt.client_id,client_secret:gpt.client_secret})).json()
+ assert.ok(gpost.access_token)
+ const gc=await connect(gpost.access_token)
+ const found=await gc.callTool({name:'search',arguments:{query:'asha'}})
+ assert.equal(found.structuredContent.results[0].id,'order-'+id)
+ const doc=(await gc.callTool({name:'fetch',arguments:{id:'order-'+id}})).structuredContent
+ assert.match(doc.text,/Data Analyst/)
+ assert.equal(doc.url,url+'/create?order='+id)
+ assert.equal((await gc.callTool({name:'fetch',arguments:{id:'nope'}})).isError,true)
 
  // Staff token: own orders only, no admin tools, no payment changes.
  const mia=await login('mia',password)

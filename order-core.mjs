@@ -24,6 +24,8 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS drafts(code TEXT PRIMARY KEY, owner TEXT, created INTEGER, expires INTEGER, body TEXT);
  CREATE TABLE IF NOT EXISTS oauth_tokens(token TEXT PRIMARY KEY, kind TEXT, client TEXT, login TEXT, resource TEXT, expires INTEGER);
 `)
+// Confidential OAuth clients (client_secret_post/basic) store a secret hash; public clients leave it NULL.
+if(!db.prepare("SELECT 1 FROM pragma_table_info('oauth_clients') WHERE name='secret'").get())db.exec('ALTER TABLE oauth_clients ADD COLUMN secret TEXT')
 // Owner Google accounts that sign in as admin. Added once; admins can change the list later in Settings.
 const DEFAULT_ADMIN_EMAILS=['amnasahmd@gmail.com','muhsinaov0@gmail.com']
 if(!db.prepare("SELECT value FROM meta WHERE key='admin_emails_seeded'").get()){
@@ -114,14 +116,23 @@ function googleUser(email){
 const tokenHash=t=>hash('oauth:'+t).toString('hex')
 const oauth={
   clientCount:()=>db.prepare('SELECT COUNT(*) n FROM oauth_clients').get().n,
-  register(name,redirects){
+  register(name,redirects,confidential=false){
     const id='ncv_'+randomBytes(16).toString('hex'),now=Date.now()
-    db.prepare('INSERT INTO oauth_clients VALUES(?,?,?,?,NULL)').run(id,name,JSON.stringify(redirects),now)
-    return {id,created:now}
+    const secret=confidential?randomBytes(32).toString('base64url'):null
+    db.prepare('INSERT INTO oauth_clients(id,name,redirects,created,used,secret) VALUES(?,?,?,?,NULL,?)').run(id,name,JSON.stringify(redirects),now,secret&&tokenHash(secret))
+    return {id,created:now,secret}
   },
   client(id){
-    const row=db.prepare('SELECT id,name,redirects FROM oauth_clients WHERE id=?').get(String(id||''))
-    return row&&{id:row.id,name:row.name,redirects:JSON.parse(row.redirects)}
+    const row=db.prepare('SELECT id,name,redirects,secret FROM oauth_clients WHERE id=?').get(String(id||''))
+    return row&&{id:row.id,name:row.name,redirects:JSON.parse(row.redirects),confidential:!!row.secret}
+  },
+  // Public clients need no secret (PKCE protects them); confidential clients must present theirs.
+  authenticate(id,secret){
+    const row=db.prepare('SELECT secret FROM oauth_clients WHERE id=?').get(String(id||''))
+    if(!row)return false
+    if(!row.secret)return true
+    const a=Buffer.from(row.secret),b=Buffer.from(tokenHash(String(secret||'')))
+    return a.length===b.length&&timingSafeEqual(a,b)
   },
   issueCode({client,redirect,challenge,resource,login}){
     const code=randomBytes(32).toString('base64url')

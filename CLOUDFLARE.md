@@ -56,19 +56,22 @@ Cloudflare keeps 30 days of point-in-time history for the studio's data. In **Ad
 
 For a copy outside Cloudflare, select **Download backup** regularly and keep the file in private storage. It contains orders, CVs, team accounts (password hashes only), settings and AI usage. It does not contain customer uploads, CV version history or the AI key. **Restore from backup…** replaces all current data with a backup file and downloads a copy of the current data first.
 
-## Connect Claude or another AI assistant (MCP connector)
+## Connect Claude, ChatGPT or another AI assistant (MCP connector)
 
 The studio has a remote MCP connector at `https://<your-worker-host>/mcp`. Each person signs in with their own studio account, using a password or Google, and the assistant can see and do only what that account can.
 
 - **Claude (claude.ai, desktop and mobile):** Settings → Connectors → **Add custom connector**. Enter the name NeatCV and the URL `https://<your-worker-host>/mcp`, then select **Connect**. Sign in to NeatCV and select **Allow**. On Team and Enterprise plans an owner adds the connector first, under organisation settings.
+- **ChatGPT (web):** Settings → Apps → Advanced settings → turn on **Developer mode**. Then create a custom MCP server/app named NeatCV with the URL `https://<your-worker-host>/mcp` and **OAuth** authentication, sign in to NeatCV and select **Allow**. Pick NeatCV from the **+** menu in a chat. ChatGPT asks you to confirm write actions (saving CVs, updating orders); read-only tools run directly. ChatGPT's return address is `https://chatgpt.com/connector_platform_oauth_redirect`.
+- **Cursor, VS Code, Windsurf, Gemini CLI and other MCP apps:** add a remote HTTP MCP server with the same URL. No API key or header is needed; the app opens the NeatCV sign-in window.
 - **Claude Code:** run `claude mcp add --transport http neatcv https://<your-worker-host>/mcp`, then `/mcp` in Claude Code to sign in.
-- **Tools:** `list_designs`, `list_orders`, `get_order`, `save_order_cv`, `update_order` and `prepare_cv` for everyone; admins also get `list_team` and `create_order`. Staff see only their assigned orders and can change only status and notes. CV saves keep the portrait and layout, and every save stays in the editor's History.
+- **Tools:** `search` and `fetch` (the standard pair ChatGPT research uses), `list_designs`, `list_orders`, `get_order`, `save_order_cv`, `update_order` and `prepare_cv` for everyone; admins also get `list_team` and `create_order`. Staff see only their assigned orders and can change only status and notes. CV saves keep the portrait and layout, and every save stays in the editor's History.
+- **Compatibility:** standard OAuth 2.1 with dynamic client registration, PKCE (S256), resource indicators and RFC 9207 `iss`. Public clients and clients with a secret (`client_secret_post` / `client_secret_basic`) both work, and desktop apps may return through their own URL scheme (for example `cursor://`), which the consent screen shows as an app on this device.
 - **Access:** sign-in tokens last one hour and renew automatically for up to 30 days. Disabling, resetting or deleting an account, or changing ADMIN_PASSWORD for admins, disconnects that person's assistant. Using the connector sends customer details to the assistant's provider; the privacy policy says so.
-- **Drafts:** when Claude runs `prepare_cv` it replies with a link that opens the draft in the editor. The draft also appears with a badge under **From Claude** in `/create` for the person who made it (admins see everyone’s) for 24 hours. No codes to copy. The same dialog shows the connector link with a Copy button for first-time setup.
+- **Drafts:** when Claude or ChatGPT runs `prepare_cv` it replies with a link that opens the draft in the editor. The draft also appears with a badge under **From AI** in `/create` for the person who made it (admins see everyone’s) for 24 hours. No codes to copy. The same dialog shows the connector link with a Copy button for first-time setup.
 
 ## Local MCP tool (optional)
 
-The stdio MCP tool still runs on the staff computer. In the MCP client’s private environment set NEATCV_URL to the deployed HTTPS origin and NEATCV_AUTH to a dedicated staff account in the format username:password. Keep credentials out of source control. The prepare_cv tool then creates a private review code through /api/submit. Open /create → From Claude: hosted drafts are listed for the account that made them, or enter the code under “Have a review code?”. Without NEATCV_URL the tool uses the original local inbox.
+The stdio MCP tool still runs on the staff computer. In the MCP client’s private environment set NEATCV_URL to the deployed HTTPS origin and NEATCV_AUTH to a dedicated staff account in the format username:password. Keep credentials out of source control. The prepare_cv tool then creates a private review code through /api/submit. Open /create → From AI: hosted drafts are listed for the account that made them, or enter the code under “Have a review code?”. Without NEATCV_URL the tool uses the original local inbox.
 
 ## Local Workers simulation
 
