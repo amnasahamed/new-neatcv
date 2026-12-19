@@ -20,6 +20,12 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS admin_emails(email TEXT PRIMARY KEY);
  CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
 `)
+// Owner Google accounts that sign in as admin. Added once; admins can change the list later in Settings.
+const DEFAULT_ADMIN_EMAILS=['amnasahmd@gmail.com','muhsinaov0@gmail.com']
+if(!db.prepare("SELECT value FROM meta WHERE key='admin_emails_seeded'").get()){
+  for(const email of DEFAULT_ADMIN_EMAILS)db.prepare('INSERT OR IGNORE INTO admin_emails VALUES(?)').run(email)
+  db.prepare("INSERT INTO meta VALUES('admin_emails_seeded','1')").run()
+}
 // Changing ADMIN_PASSWORD signs out every admin session.
 {
   const fingerprint=createHash('sha256').update('neatcv-admin:'+(ADMIN_PASSWORD||'')).digest('hex')
@@ -243,6 +249,8 @@ function handle(path,data,user,req,send){
     db.prepare('INSERT OR REPLACE INTO settings VALUES(1,?)').run(JSON.stringify(prefs))
     return json(prefs)
   }
+  // Admin-only: team accounts, staff emails, admin emails, settings and backups.
+  if(!admin&&['/api/team','/api/access','/api/settings','/api/backup','/api/restore'].includes(path))return deny()
   if(path==='/api/access'&&admin){
     const emails=z.array(z.email().max(200)).max(20).parse((data.emails||[]).map(e=>String(e).trim().toLowerCase()).filter(Boolean))
     transaction(()=>{

@@ -51,7 +51,11 @@ test('sign-in page, sessions, lockout, sign-out and Google sign-in', {timeout:30
  // Google: staff email and admin email both sign in; unknown accounts are refused.
  const {password}=await (await api('team',cookie,{action:'add',login:'gstaff',name:'Google Staff',email:'Staff@Example.com'})).json()
  assert.equal((await api('access',cookie,{emails:['owner@example.com','not an email']})).status,400)
+ assert.deepEqual((await (await api('orders',cookie)).json()).adminEmails,['amnasahmd@gmail.com','muhsinaov0@gmail.com'])
  assert.deepEqual(await (await api('access',cookie,{emails:['Owner@example.com']})).json(),{emails:['owner@example.com']})
+ // Only an admin can add staff; staff cannot add accounts or change admin emails.
+ const staffAdd=await api('team',session(await login('gstaff',password)),{action:'add',login:'sneaky',name:'Sneaky',email:'sneaky@example.com'})
+ assert.equal(staffAdd.status,403)
  async function google(email,next=''){
    const start=await get('/auth/google?next='+encodeURIComponent(next))
    const target=new URL(start.headers.get('location'))
