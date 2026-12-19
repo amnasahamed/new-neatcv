@@ -187,7 +187,50 @@ $('photo').onchange=async e=>{
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 $('files').onclick=()=>$('menu').showModal()
 $('layout').onclick=()=>$('settings').showModal()
-$('ai').onclick=()=>$('import').showModal()
+// Drafts Claude prepared through the NeatCV connector (prepare_cv) for this person.
+let drafts=[]
+const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'}
+async function loadDrafts(){
+  try{drafts=(await api('drafts')).drafts}catch{drafts=[]}
+  $('draftCount').hidden=!drafts.length
+  $('draftCount').textContent=drafts.length
+  const list=$('draftList')
+  list.replaceChildren()
+  if(!drafts.length){
+    const p=document.createElement('p');p.className='empty'
+    p.textContent='No drafts from Claude in the last 24 hours.'
+    list.append(p);$('connect').open=true;return
+  }
+  for(const d of drafts){
+    const b=document.createElement('button');b.type='button';b.className='draft'
+    const t=document.createElement('b');t.textContent=d.name||'Untitled draft'
+    const m=document.createElement('small');m.textContent=[d.role,d.design,ago(d.created)].filter(Boolean).join(' · ')
+    const go=document.createElement('span');go.textContent='Review →'
+    b.append(t,m,go)
+    b.onclick=()=>openDraft(d.code)
+    list.append(b)
+  }
+}
+async function openDraft(code){
+  try{review({...await api('import',{code}),fromDraft:code})}
+  catch(err){alert(err.message);loadDrafts()}
+}
+$('mcpUrl').textContent=location.origin+'/mcp'
+$('copyMcp').onclick=async()=>{
+  try{await navigator.clipboard.writeText(location.origin+'/mcp');$('copyMcp').textContent='Copied ✓'}
+  catch{getSelection().selectAllChildren($('mcpUrl'))}
+  setTimeout(()=>$('copyMcp').textContent='Copy',2000)
+}
+$('ai').onclick=()=>{$('connect').open=false;loadDrafts();$('import').showModal()}
+addEventListener('focus',loadDrafts)
+loadDrafts()
+{
+  const code=new URLSearchParams(location.search).get('draft')
+  if(code){
+    const url=new URL(location.href);url.searchParams.delete('draft');history.replaceState(null,'',url)
+    if(/^[a-f0-9]{16}$/.test(code))openDraft(code)
+  }
+}
 $('reset').onclick=()=>{
   if(!confirm('Clear the current draft on this device? Save an editable file first if needed.'))return
   cv=blank()
@@ -221,8 +264,10 @@ $('load').onclick=async()=>{
   catch(err){alert(err.message)}
 }
 $('accept').onclick=()=>{
-  draftId=pending.draftId||draftKey()
-  cv=pending
+  const {fromDraft,...data}=pending
+  if(fromDraft)api('drafts',{action:'dismiss',code:fromDraft}).then(loadDrafts,()=>{})
+  draftId=data.draftId||draftKey()
+  cv=data
   pending=null
   $('review').close()
   $('code').value=''
@@ -355,7 +400,7 @@ $('extract').onclick=async()=>{
   try{
     const {provider,model,rewrite}=await api('ai-status')
     if(!provider){
-      $('connected').textContent='Ask your administrator to connect OpenAI or Gemini in Admin → Settings. You can also use MCP import with a review code.'
+      $('connected').textContent='Ask your administrator to connect OpenAI or Gemini in Admin → Settings. You can also use From Claude to review drafts Claude prepared.'
       return
     }
     $('connected').textContent=provider+' · '+model+(rewrite!==model?' (read) · '+rewrite+' (rewrite)':'')

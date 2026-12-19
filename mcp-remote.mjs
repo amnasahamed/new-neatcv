@@ -119,9 +119,12 @@ export function buildServer({call,user,submitDraft,origin}){
 
   server.registerTool('prepare_cv',{title:'Prepare a CV draft',
     annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false},
-    description:'Create a standalone draft (not tied to an order) for staff review. Returns a private review code, valid 24 hours, to open in the studio editor under MCP import. '+FORMAT,
+    description:'Create a standalone CV draft (not tied to an order) for staff to review in the NeatCV editor. It appears straight away under "From Claude" in the studio for the signed-in person, and the returned link opens it in one tap. Valid 24 hours. To fill an existing order instead, use save_order_cv. '+FORMAT,
     inputSchema:{...fields,name:fields.name.trim().min(1)}},
-    async data=>text('Review code: '+await submitDraft(data)+'\nOpen '+origin+'/create → MCP import and paste the code within 24 hours.'))
+    async data=>{
+      const code=await submitDraft(data)
+      return text('Draft ready for review: '+origin+'/create?draft='+code+'\nShare this link with the user: it opens the draft in the NeatCV editor. It is also listed under "From Claude" in the studio for 24 hours.')
+    })
   return server
 }
 

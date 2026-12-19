@@ -1,7 +1,7 @@
 import {randomUUID,randomBytes,createHash,timingSafeEqual} from 'node:crypto'
 import {z} from 'zod'
-import {designs} from './studio/render.js'
-import {documentSchema} from './schema.mjs'
+import {designs,blank} from './studio/render.js'
+import {documentSchema,fields} from './schema.mjs'
 
 export function createOrders(db,{STAFF_PASSWORD,ADMIN_PASSWORD},transaction){
 db.exec(`
@@ -21,6 +21,7 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
  CREATE TABLE IF NOT EXISTS oauth_clients(id TEXT PRIMARY KEY, name TEXT, redirects TEXT, created INTEGER, used INTEGER);
  CREATE TABLE IF NOT EXISTS oauth_codes(code TEXT PRIMARY KEY, client TEXT, redirect TEXT, challenge TEXT, resource TEXT, login TEXT, expires INTEGER);
+ CREATE TABLE IF NOT EXISTS drafts(code TEXT PRIMARY KEY, owner TEXT, created INTEGER, expires INTEGER, body TEXT);
  CREATE TABLE IF NOT EXISTS oauth_tokens(token TEXT PRIMARY KEY, kind TEXT, client TEXT, login TEXT, resource TEXT, expires INTEGER);
 `)
 // Owner Google accounts that sign in as admin. Added once; admins can change the list later in Settings.
@@ -50,6 +51,7 @@ const purge=()=>transaction(()=>{
   db.prepare('DELETE FROM photos WHERE hash NOT IN (SELECT photo FROM snapshots WHERE photo IS NOT NULL)').run()
   db.prepare('DELETE FROM sessions WHERE expires<=?').run(now)
   db.prepare('DELETE FROM oauth_codes WHERE expires<=?').run(now)
+  db.prepare('DELETE FROM drafts WHERE expires<=?').run(now)
   db.prepare('DELETE FROM oauth_tokens WHERE expires<=?').run(now)
   db.prepare('DELETE FROM oauth_clients WHERE coalesce(used,created)<? AND id NOT IN (SELECT client FROM oauth_tokens)').run(now-30*86400000)
   db.prepare('DELETE FROM login_failures WHERE at<=?').run(now-4*FAIL_WINDOW)
@@ -265,11 +267,38 @@ function restore(input){
   })
   return {orders:b.orders.length,team:b.team.length}
 }
+// CV drafts prepared by an AI assistant (MCP prepare_cv). Kept 24 hours; listed to the
+// person who made them (admins see all), and openable by anyone holding the code.
+const DRAFT_LIFE=86400000
+function submitDraft(data,owner){
+  const body=JSON.stringify(documentSchema.parse({...blank(),...z.object(fields).parse(data)}))
+  const code=randomBytes(8).toString('hex')
+  db.prepare('INSERT INTO drafts VALUES(?,?,?,?,?)').run(code,owner||'',Date.now(),Date.now()+DRAFT_LIFE,body)
+  return code
+}
+function openDraft(code){
+  if(!/^[a-f0-9]{16}$/.test(String(code)))return null
+  return db.prepare('SELECT body FROM drafts WHERE code=? AND expires>?').get(code,Date.now())?.body||null
+}
+
 function handle(path,data,user,req,send){
   const json=obj=>send(200,JSON.stringify(obj),'application/json')
   const deny=()=>send(403,'Access denied.')
   const conflict=()=>send(409,'This order changed. Refresh before continuing. Save a local copy of any CV edits first.')
   const admin=user==='admin'
+  if(path==='/api/drafts'||path==='/api/import'){
+    if(!user)return deny()
+    if(path==='/api/import'){
+      const body=openDraft(String(data.code||'').trim().toLowerCase())
+      return body?send(200,body,'application/json'):send(400,'Invalid or expired review code.')
+    }
+    if(data.action==='dismiss'){
+      db.prepare('DELETE FROM drafts WHERE code=? AND (owner=? OR ?)').run(String(data.code),user,admin?1:0)
+      return json({ok:true})
+    }
+    const rows=db.prepare("SELECT code,owner,created,json_extract(body,'$.name') name,json_extract(body,'$.role') role,json_extract(body,'$.design') design FROM drafts WHERE expires>? AND (owner=? OR ?) ORDER BY created DESC LIMIT 30").all(Date.now(),user,admin?1:0)
+    return json({drafts:rows})
+  }
   if(path==='/api/request'){
     if(Date.now()>=reset){rates.clear();reset=Date.now()+600000}
     const ip=req.socket.remoteAddress
@@ -478,5 +507,5 @@ function usageReport(){
   }
 }
 
-return {identify,local,sourceFor,settings,handle,purge,usageKey,recordUsage,usageReport,backup,signIn,createSession,endSession,cookie,googleUser,oauth}
+return {submitDraft,openDraft,identify,local,sourceFor,settings,handle,purge,usageKey,recordUsage,usageReport,backup,signIn,createSession,endSession,cookie,googleUser,oauth}
 }

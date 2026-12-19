@@ -95,3 +95,20 @@ h1{font-size:25px}
 #versionList{max-height:55dvh;overflow:auto}
 
 .signout{margin:0}.signout button{background:none;border:0;box-shadow:none;color:inherit;opacity:.7}
+
+#ai{position:relative}
+#draftCount{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#5f3cce;color:#fff;font-size:12px;line-height:20px;font-weight:700}
+#import .hint{color:#5c5a6e}
+#draftList{display:grid;gap:8px;margin:12px 0}
+#draftList .empty{color:#77758a;margin:0;padding:14px;border:1px dashed #d9d4ef;border-radius:12px;text-align:center}
+.draft{display:grid;grid-template-columns:1fr auto;gap:2px 12px;text-align:left;padding:12px 14px;border:1px solid #e3ddf7;border-radius:12px;background:#faf9ff;cursor:pointer;font:inherit;color:inherit;width:100%}
+.draft:hover,.draft:focus-visible{border-color:#5f3cce;background:#f3efff}
+.draft b{grid-column:1}.draft small{grid-column:1;color:#6c6a80}
+.draft span{grid-column:2;grid-row:1/3;align-self:center;color:#5f3cce;font-weight:600}
+#import details{border-top:1px solid #eeecf5;padding:10px 0}
+#import summary{cursor:pointer;font-weight:600}
+#import summary small{font-weight:400;color:#77758a}
+#import ol{padding-left:20px;display:grid;gap:8px}
+.copyrow{display:flex;gap:6px;align-items:center;margin-top:6px}
+.copyrow code{flex:1;min-width:0;overflow:auto;padding:8px;border-radius:8px;background:#f4f3f8;font-size:13px;white-space:nowrap}
+.copyrow button{flex:none}

@@ -4,7 +4,6 @@ import {readFileSync} from 'node:fs'
 import {sourceFor,handle,identify,settings,local,core} from './orders.mjs'
 import {authRoute} from './auth-routes.mjs'
 import {oauthRoute} from './oauth-routes.mjs'
-import {submit} from './drafts.mjs'
 import {galleryPage,robots,sitemap,favicon} from './seo.mjs'
 import {privacyPage,termsPage} from './legal.mjs'
 import {chromium} from 'playwright-core'
@@ -23,7 +22,7 @@ if(host!=='127.0.0.1'&&!process.env.ADMIN_PASSWORD)throw Error('Set ADMIN_PASSWO
 for(const path of ['/admin','/admin/','/jobs','/jobs/'])files.set(path,read('studio/admin.html'))
 for(const file of ['admin.css','admin.js'])files.set('/studio/'+file,read('studio/'+file))
 const aiPaths=['/api/ai-usage','/api/ai-config','/api/ai-status','/api/extract']
-const endpoints=[...aiPaths,'/api/remove-source','/api/request','/api/orders','/api/order','/api/team','/api/settings','/api/job','/api/save-cv','/api/cv-versions','/api/cv-version','/api/backup','/api/restore','/api/access']
+const endpoints=[...aiPaths,'/api/remove-source','/api/request','/api/orders','/api/order','/api/team','/api/settings','/api/job','/api/save-cv','/api/cv-versions','/api/cv-version','/api/backup','/api/restore','/api/access','/api/drafts']
 await cleanup()
 setInterval(()=>cleanup().catch(()=>console.warn('Inbox cleanup failed')),3600000).unref()
 let printing=false
@@ -57,7 +56,7 @@ http.createServer(async(req,res)=>{
     const response=await oauthRoute(core,request,{
       sessionUser:r=>identify({headers:{cookie:r.headers.get('cookie')}}),
       basicUser:r=>identify({headers:{authorization:r.headers.get('authorization')},socket:req.socket},true),
-      mcpContext:user=>({call:call(user),submitDraft:submit})})
+      mcpContext:user=>({call:call(user),submitDraft:d=>core.submitDraft(d,user)})})
     if(!response)return send(404,'Not found')
     res.writeHead(response.status,Object.fromEntries(response.headers))
     return res.end(Buffer.from(await response.arrayBuffer()))
@@ -94,7 +93,10 @@ http.createServer(async(req,res)=>{
     }
     if(aiPaths.includes(path))return await ai(path,data,user,send)
     if(endpoints.includes(path))return handle(path,data,user,req,send)
-    if(path==='/api/import')return send(200,JSON.stringify(await retrieve(data.code)),'application/json')
+    if(path==='/api/import'){
+      const body=core.openDraft(String(data.code||'').trim().toLowerCase())
+      return send(200,body||JSON.stringify(await retrieve(data.code)),'application/json')
+    }
     data=documentSchema.parse(data)
     if(path==='/api/check')return send(200,JSON.stringify(data),'application/json')
   }catch(err){if(endpoints.includes(path))return send(400,'Check the details and try again.');return send(400,path==='/api/import'?'Invalid or expired review code.':'Check the CV file, name and field lengths.')}

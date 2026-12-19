@@ -119,7 +119,13 @@ test('remote MCP connector: OAuth discovery, registration, consent, tokens and t
  assert.equal((await api('cv-versions',admin,{id})).versions.length,2)
  assert.equal((await call(ac,'update_order',{id,status:'Review',notes:'Check dates'})).data.status,'Review')
  assert.equal((await api('job',admin,{id})).order.notes,'Check dates')
- assert.match((await call(ac,'prepare_cv',{design:'Cobalt',name:'Draft Person',role:'',contact:'',sections:[{title:'Skills',text:'Typing'}]})).text,/Review code: [a-f0-9]{16}/)
+ // prepare_cv: a one-tap link, and the draft is listed for the person who made it.
+ const prepared=await call(ac,'prepare_cv',{design:'Cobalt',name:'Draft Person',role:'Clerk',contact:'',sections:[{title:'Skills',text:'Typing'}]})
+ const draftCode=prepared.text.match(/\/create\?draft=([a-f0-9]{16})/)[1]
+ const listed=(await api('drafts',admin)).drafts
+ assert.equal(listed.length,1)
+ assert.deepEqual([listed[0].code,listed[0].name,listed[0].role,listed[0].owner],[draftCode,'Draft Person','Clerk','admin'])
+ assert.equal((await api('import',admin,{code:draftCode})).name,'Draft Person')
 
  // Staff token: own orders only, no admin tools, no payment changes.
  const mia=await login('mia',password)
@@ -134,6 +140,15 @@ test('remote MCP connector: OAuth discovery, registration, consent, tokens and t
  assert.deepEqual(mine.data.orders.map(o=>o.id),[id])
  assert.equal((await call(sc,'get_order',{id:id+1})).error,true)
  assert.equal((await call(sc,'update_order',{id,status:'In progress'})).data.status,'In progress')
+ // Staff only see their own drafts; admins see everyone's; dismiss removes it.
+ assert.deepEqual((await api('drafts',mia)).drafts,[])
+ const staffDraft=(await call(sc,'prepare_cv',{design:'Mint',name:'Staff Draft',role:'',contact:'',sections:[{title:'Skills',text:'Filing'}]})).text.match(/draft=([a-f0-9]{16})/)[1]
+ assert.deepEqual((await api('drafts',mia)).drafts.map(d=>d.code),[staffDraft])
+ assert.equal((await api('drafts',admin)).drafts.length,2)
+ await api('drafts',mia,{action:'dismiss',code:draftCode})
+ assert.equal((await api('drafts',admin)).drafts.length,2)
+ await api('drafts',mia,{action:'dismiss',code:staffDraft})
+ assert.deepEqual((await api('drafts',mia)).drafts,[])
 
  // Disabling the account revokes its connector tokens.
  await api('team',admin,{action:'toggle',login:'mia'})

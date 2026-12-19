@@ -114,12 +114,7 @@ export class Studio extends DurableObject {
     await this.ctx.storage.setAlarm(Date.now()+3600000)
   }
   gallerySettings(){return this.orders.settings()}
-  submitDraft(data){
-    const body=JSON.stringify({...blank(),...z.object(fields).parse(data)})
-    const code=randomBytes(8).toString('hex')
-    this.sql.exec('INSERT INTO inbox VALUES(?,?,?)',code,Date.now()+86400000,body)
-    return code
-  }
+  submitDraft(data,owner){return this.orders.submitDraft(data,owner)}
   callAPI(path,data,user,client){
     try{return this.orders.handle(path,data||{},user,client,(status,body)=>({status,body:String(body??'')}))}
     catch{return {status:400,body:'Check the details and try again.'}}
@@ -130,7 +125,7 @@ export class Studio extends DurableObject {
     const connector=await oauthRoute(this.orders,req,{
       sessionUser:r=>this.orders.identify({headers:{cookie:r.headers.get('Cookie')}}),
       basicUser:r=>this.orders.identify({headers:{authorization:r.headers.get('Authorization')},socket:client.socket},true),
-      mcpContext:user=>({call:(p,d)=>this.callAPI(p,d,user,client),submitDraft:async d=>this.submitDraft(d)})
+      mcpContext:user=>({call:(p,d)=>this.callAPI(p,d,user,client),submitDraft:async d=>this.submitDraft(d,user)})
     })
     if(connector)return connector
     if(path==='/login'||path.startsWith('/auth/')){
@@ -152,10 +147,12 @@ export class Studio extends DurableObject {
     if(req.method!=='POST'||req.headers.get('Content-Type')!=='application/json'||req.headers.get('X-NeatCV')!=='studio')return send(403,'Invalid request')
     try{
       const data=await readJSON(req,path==='/api/restore'?60000000:['/api/request','/api/extract'].includes(path)?7100000:2200000)
-      if(path==='/api/submit')return json({code:this.submitDraft(data)})
+      if(path==='/api/submit')return json({code:this.submitDraft(data,user)})
       if(path==='/api/import'){
-        const row=this.sql.exec('SELECT body FROM inbox WHERE code=? AND expires>?',data.code,Date.now()).toArray()[0]
-        return row?send(200,row.body,'application/json'):send(400,'Invalid or expired review code.')
+        // Drafts made before drafts moved into the shared core still live in the old inbox table.
+        const code=String(data.code||'').trim().toLowerCase()
+        const body=this.orders.openDraft(code)||this.sql.exec('SELECT body FROM inbox WHERE code=? AND expires>?',code,Date.now()).toArray()[0]?.body
+        return body?send(200,body,'application/json'):send(400,'Invalid or expired review code.')
       }
       if(path==='/api/pitr'){
         // Cloudflare keeps 30 days of point-in-time history for SQLite Durable Objects.

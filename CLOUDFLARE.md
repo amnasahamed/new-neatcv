@@ -64,10 +64,11 @@ The studio has a remote MCP connector at `https://<your-worker-host>/mcp`. Each 
 - **Claude Code:** run `claude mcp add --transport http neatcv https://<your-worker-host>/mcp`, then `/mcp` in Claude Code to sign in.
 - **Tools:** `list_designs`, `list_orders`, `get_order`, `save_order_cv`, `update_order` and `prepare_cv` for everyone; admins also get `list_team` and `create_order`. Staff see only their assigned orders and can change only status and notes. CV saves keep the portrait and layout, and every save stays in the editor's History.
 - **Access:** sign-in tokens last one hour and renew automatically for up to 30 days. Disabling, resetting or deleting an account, or changing ADMIN_PASSWORD for admins, disconnects that person's assistant. Using the connector sends customer details to the assistant's provider; the privacy policy says so.
+- **Drafts:** when Claude runs `prepare_cv` it replies with a link that opens the draft in the editor. The draft also appears with a badge under **From Claude** in `/create` for the person who made it (admins see everyone’s) for 24 hours. No codes to copy. The same dialog shows the connector link with a Copy button for first-time setup.
 
 ## Local MCP tool (optional)
 
-The stdio MCP tool still runs on the staff computer. In the MCP client’s private environment set NEATCV_URL to the deployed HTTPS origin and NEATCV_AUTH to a dedicated staff account in the format username:password. Keep credentials out of source control. The prepare_cv tool then creates a private review code through /api/submit. Use that code in /create → MCP import. Without NEATCV_URL the tool uses the original local inbox.
+The stdio MCP tool still runs on the staff computer. In the MCP client’s private environment set NEATCV_URL to the deployed HTTPS origin and NEATCV_AUTH to a dedicated staff account in the format username:password. Keep credentials out of source control. The prepare_cv tool then creates a private review code through /api/submit. Open /create → From Claude: hosted drafts are listed for the account that made them, or enter the code under “Have a review code?”. Without NEATCV_URL the tool uses the original local inbox.
 
 ## Local Workers simulation
 
