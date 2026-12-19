@@ -306,6 +306,40 @@ dialog::backdrop{background:#13281eb8}
 }
 @media(max-width:470px){.catalogue{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:1fr;gap:8px}.steps li{min-height:0}.tile .tileName{font-size:14px}}
 @media(max-width:360px){.shell,.info{width:calc(100% - 24px)}.siteHeader nav button{font-size:11px}.galleryCount{max-width:42px;white-space:normal;text-align:right}.heroNotes li{padding-inline:7px}}
+.mobileTitle{display:none}
+.previewActions{display:flex;flex:none;gap:9px;align-items:center;background:#f7f5ee;color:var(--ink);padding:10px 14px max(10px,env(safe-area-inset-bottom));border-top:1px solid #d5ddd2}
+#zoom .previewActions button{margin:0;min-height:48px}
+#zoom .previewActions .primary{flex:1;color:#fff;margin:0;background:#204c3b}
+#zoom .previewActions #previewSave{min-width:88px;padding:0 12px;border:1px solid #b7c6b6;border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:700}
+#previewSave svg{width:17px;height:17px}
+#previewSave[aria-pressed=true] svg{fill:currentColor}
+#zoom .bar .round{width:44px;height:44px}
+#viewer{min-height:0;padding:10px 12px}
+#viewer:not(.big) #large{object-fit:contain}
+@media(max-width:760px){
+ .hero,.hero .intro{display:contents}
+ .hero .intro>:not(h1),.hero .feature,.desktopTitle,.siteHeader #all,.sectionHead{display:none}
+ .hero .intro h1{margin:14px 12px 8px;font:700 clamp(24px,6vw,32px)/1.05 DM,system-ui,sans-serif;letter-spacing:-.055em}
+ .siteHeader{min-height:56px;padding:0;width:calc(100% - 24px)}
+ .siteHeader nav #saved{min-height:44px;padding:0 8px;font-size:13px}
+ .collection{padding:0 0 30px;border-top:0;width:calc(100% - 24px);scroll-margin-top:0}
+ .hero .mobileTitle{display:inline}
+ .galleryBar{position:sticky;z-index:4;top:0;margin:0 -12px 8px;padding:4px 12px 8px;background:var(--paper);border:0;border-bottom:1px solid var(--line)}
+ .galleryCount{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .galleryBar .filters{width:100%;display:grid;grid-template-columns:.72fr 1fr 1fr;gap:6px}
+ .galleryBar .filters button{min-height:44px;padding:0 4px;font-size:13px;border-radius:9px;white-space:nowrap}
+ .catalogue{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .catalogue .tile{padding:4px;border-radius:11px}
+ .catalogue .paperWell{aspect-ratio:.91;padding:6%;border-radius:7px}
+ .catalogue .paperWell img{max-height:none;min-height:0}
+ .catalogue .tileLabel{padding:7px 5px 4px}
+ .catalogue .tileName{font-size:14px}
+ .catalogue .tileLabel svg{width:15px;height:15px;flex:none}
+ .catalogue .tileLabel small{font-size:11px}
+ .info{padding-top:9px}
+ .info .howHeading{font-size:33px;margin-bottom:15px}
+}
+@media(min-width:540px) and (max-width:760px){.catalogue{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
@@ -319,7 +353,7 @@ dialog::backdrop{background:#13281eb8}
 <div class="hero shell">
  <div class="intro">
   <p class="eyebrow">Personalised CV service</p>
-  <h1>Make your first<br class="heroBreak"> <em>impression.</em></h1>
+  <h1><span class="desktopTitle">Make your first<br class="heroBreak"> <em>impression.</em></span><span class="mobileTitle">CV designs</span></h1>
   <p>You bring the education, projects and experience. We shape them into a clear one-page CV for your next role.</p>
   <div class="actions">
    <a class="primary heroAction" href="#collection">Explore CV designs <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
@@ -345,14 +379,14 @@ dialog::backdrop{background:#13281eb8}
 <button class="primary" id="buy">Choose design</button></div>
  </div>
 </div>
-<section class="collection shell" id="collection" tabindex="-1" aria-labelledby="collectionTitle">
+<section class="collection shell" id="collection" tabindex="-1" aria-label="CV designs">
  <div class="sectionHead">
-  <div><p class="eyebrow">The CV catalogue</p><h2 id="collectionTitle">Find your layout.</h2></div>
+  <div><p class="eyebrow">The CV catalogue</p><h2>Find your layout.</h2></div>
   <p>Start with a single-column, photo-free design for online job portals. Choose a portrait layout when a photo is requested.</p>
  </div>
  <div class="galleryBar">
   <div class="filters" id="catalogueFilters" role="group" aria-label="Filter designs by photo">
-   <button type="button" data-filter="all" aria-pressed="true">All designs</button>
+   <button type="button" data-filter="all" aria-pressed="true">All</button>
    <button type="button" data-filter="no-photo" aria-pressed="false">Photo-free</button>
    <button type="button" data-filter="photo" aria-pressed="false">With photo</button>
   </div>
@@ -403,7 +437,8 @@ dialog::backdrop{background:#13281eb8}
 <button type="button" data-filter="photo" aria-pressed="false">With photo</button>
 </div>
 <div id="grid"></div><div id="empty"><h2 id="emptyTitle">No saved designs yet</h2><p id="emptyHelp">Tap the heart on a CV to keep it here on this device.</p><button class="primary close">Back to gallery</button></div></dialog>
-<dialog id="zoom" aria-labelledby="zoomTitle"><div class="bar"><h2 id="zoomTitle"></h2><button class="round" id="toggle" aria-label="Zoom in"></button><button class="round close" data-icon="close" aria-label="Close preview"></button></div><div id="viewer"><img id="large" alt=""></div></dialog>
+<dialog id="zoom" aria-labelledby="zoomTitle"><div class="bar"><h2 id="zoomTitle"></h2><button class="round" id="toggle" aria-label="Zoom in"></button><button class="round close" data-icon="close" aria-label="Close preview"></button></div><div id="viewer"><img id="large" alt=""></div>
+<div class="previewActions"><button id="previewSave" type="button" data-icon="heart" aria-pressed="false">Save</button><button id="previewChoose" type="button" class="primary">Choose this design</button></div></dialog>
 <dialog id="order" aria-labelledby="orderTitle"><div class="bar"><h2 id="orderTitle">Your chosen design</h2><button class="round close" data-icon="close" aria-label="Close"></button></div><div class="orderBody">
 <div class="row"><span id="selection"></span></div>
 <p>Send us your choice, then share your details or existing CV. Our team will edit the design for you.</p>
@@ -452,10 +487,12 @@ try{saved=new Set(JSON.parse(localStorage.getItem('neatcv.saved')||'[]'))}catch{
 const source=j=>'data:image/jpeg;base64,'+IMAGES[j];
 const type=j=>j<5?'Photo-free':'With photo';
 function updateHeart(){
- $('save').setAttribute('aria-pressed',saved.has(i));
+ const isSaved=saved.has(i);
+ for(const id of ['save','previewSave'])$(id).setAttribute('aria-pressed',isSaved);
+ $('save').setAttribute('aria-label',isSaved?'Remove saved design':'Save design');
  $('saved').classList.toggle('liked',saved.size>0);
 }
-$('save').onclick=()=>{
+$('save').onclick=$('previewSave').onclick=()=>{
  if(saved.has(i))saved.delete(i);else saved.add(i);
  updateHeart();
  try{localStorage.setItem('neatcv.saved',JSON.stringify([...saved]))}catch{}
@@ -518,14 +555,22 @@ function tile(j,onPick){
  b.querySelector('b').textContent=NAMES[j];
  b.querySelector('small').textContent=type(j);
  b.setAttribute('aria-label','Preview '+NAMES[j]+' · '+type(j));
- b.onclick=onPick;
+ b.onclick=()=>onPick(b);
  return b;
 }
-function pick(j){
- if($('browser').open)$('browser').close();
+const compact=matchMedia('(max-width:760px)');
+let returnTo=null;
+function pick(j,trigger){
+ const fromBrowser=$('browser').open;
+ if(fromBrowser)$('browser').close();
  show(j);
- $('feature').scrollIntoView({block:'nearest'});
- $('current').focus({preventScroll:true});
+ if(compact.matches){
+  returnTo=fromBrowser?$('saved'):trigger;
+  openPreview();
+ }else{
+  $('feature').scrollIntoView({block:'nearest'});
+  $('current').focus({preventScroll:true});
+ }
 }
 function setFilter(container,filter){
  [...container.querySelectorAll('button')].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
@@ -533,7 +578,7 @@ function setFilter(container,filter){
 function renderCatalogue(filter){
  const shown=active.filter(j=>matches(j,filter));
  setFilter($('catalogueFilters'),filter);
- $('catalogue').replaceChildren(...shown.map(j=>tile(j,()=>pick(j))));
+ $('catalogue').replaceChildren(...shown.map(j=>tile(j,b=>pick(j,b))));
  $('galleryCount').textContent=shown.length+' '+(shown.length===1?'design':'designs');
  $('emptyCatalogue').hidden=shown.length>0;
 }
@@ -541,7 +586,7 @@ let savedOnly=false;
 function drawBrowser(filter){
  const shown=active.filter(j=>matches(j,filter)&&(!savedOnly||saved.has(j)));
  setFilter($('listFilters'),filter);
- $('grid').replaceChildren(...shown.map(j=>tile(j,()=>pick(j))));
+ $('grid').replaceChildren(...shown.map(j=>tile(j,b=>pick(j,b))));
  $('empty').hidden=shown.length>0;
  $('emptyTitle').textContent=savedOnly&&filter==='all'?'No saved designs yet':'No matching designs';
  $('emptyHelp').textContent=savedOnly&&filter==='all'?'Tap the heart on a CV to keep it here on this device.':'Choose another photo filter or return to the gallery.';
@@ -566,14 +611,24 @@ function zoom(big,x=.5,y=0){
 }
 $('large').onclick=e=>zoom(!$('viewer').classList.contains('big'),e.offsetX/e.target.width,e.offsetY/e.target.height);
 $('toggle').onclick=()=>zoom(!$('viewer').classList.contains('big'));
-$('current').onclick=$('expand').onclick=()=>{
- $('large').src=$('cv').src;
- $('large').alt=$('cv').alt;
+function openPreview(){
+ $('large').src=source(i);
+ $('large').alt=NAMES[i]+' CV sample';
  $('zoomTitle').textContent=NAMES[i];
  $('zoom').showModal();
  zoom(false);
-};
-$('buy').onclick=()=>{
+}
+$('current').onclick=$('expand').onclick=e=>{returnTo=e.currentTarget;openPreview()};
+function restorePickerFocus(){
+ if($('zoom').open||$('order').open)return;
+ if(returnTo?.isConnected)returnTo.focus({preventScroll:true});
+ returnTo=null;
+}
+$('zoom').addEventListener('close',restorePickerFocus);
+$('order').addEventListener('close',restorePickerFocus);
+$('previewChoose').onclick=()=>{$('zoom').close();openOrder()};
+$('buy').onclick=openOrder;
+function openOrder(){
  $('selection').textContent=NAMES[i]+' · '+type(i);
  $('instructions').textContent=WHATSAPP_NUMBER?'Start the conversation on WhatsApp.':'WhatsApp is unavailable. Copy your message to share with our team later.';
  $('message').value='Hi NeatCV! I’ve chosen the '+NAMES[i]+' design. What details do you need to personalise my CV?';
@@ -582,7 +637,7 @@ $('buy').onclick=()=>{
  $('feedback').textContent='';
  for(const id of ['message','instructions','send'])$(id).hidden=CONFIG?.requests&&!WHATSAPP_NUMBER;
  $('order').showModal();
-};
+}
 $('oldCV').hidden=!CONFIG?.uploads;
 $('attachment').onchange=()=>{
  const has=!!$('attachment').files.length;
