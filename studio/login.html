@@ -6,34 +6,55 @@
 <meta name="robots" content="noindex">
 <title>Sign in · NeatCV Studio</title>
 <style>
+:root{--paper:#f7f5ee;--ink:#172a24;--forest:#204c3b;--line:#dadfd2;--lime:#d9e885;color-scheme:light}
 *{box-sizing:border-box}
-body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#17132a;background:radial-gradient(circle at 20% 10%,#ece6ff,transparent 45%),radial-gradient(circle at 90% 90%,#e3f4ff,transparent 40%),#f7f5fc}
-main{width:min(100%,400px);background:#fff;border-radius:24px;padding:32px 28px;box-shadow:0 24px 60px #3b2a8a1f}
-.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:22px;letter-spacing:-.02em;margin-bottom:22px}
-.logo svg{width:34px;height:34px}.logo span{color:#6743e9}
-h1{font-size:24px;margin:0 0 4px}
-p.sub{margin:0 0 22px;color:#5b5670}
-label{display:block;font-weight:600;font-size:14px;margin-bottom:14px}
-input{display:block;width:100%;margin-top:6px;padding:12px 14px;border:1.5px solid #ddd8ec;border-radius:12px;font:inherit}
-input:focus{outline:none;border-color:#6743e9;box-shadow:0 0 0 4px #6743e91f}
-button,.google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:13px;border-radius:999px;font:600 16px system-ui,sans-serif;cursor:pointer;text-decoration:none}
-button{border:0;background:#6743e9;color:#fff;margin-top:6px}
-button:hover{background:#5532d4}
-.google{border:1.5px solid #ddd8ec;background:#fff;color:#17132a}
-.google:hover{background:#f7f5fc}
-.google svg{width:20px;height:20px}
-.or{display:flex;align-items:center;gap:12px;margin:20px 0;color:#8a85a0;font-size:13px}
-.or::before,.or::after{content:"";flex:1;height:1px;background:#e8e4f3}
-.message{background:#fff0f0;color:#9b1c1c;border-radius:12px;padding:10px 14px;font-size:14px}
-.message.ok{background:#eefaf1;color:#1d6b35}
-footer{margin-top:20px;font-size:13px;color:#8a85a0;text-align:center}
-footer a{color:#6743e9}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:26px;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--paper)}
+main{width:min(100%,820px);display:grid;grid-template-columns:1fr 1fr;background:#fffef9;border:1px solid var(--line);border-radius:24px;overflow:hidden;box-shadow:0 24px 70px #20382b14}
+.story{position:relative;isolation:isolate;display:flex;min-width:0;flex-direction:column;justify-content:space-between;min-height:400px;padding:37px 32px;background:#153b2c;color:#fff;overflow:hidden}
+.story::before,.story::after{content:"";position:absolute;z-index:-1;inset:auto -110px -224px auto;width:430px;height:430px;border:1px solid #d9e8854f;border-radius:45% 55% 65% 35%;transform:rotate(-27deg)}
+.story::after{inset:auto -118px -282px auto;width:520px;height:520px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:850;font-size:26px;letter-spacing:-.05em}
+.logo svg{width:36px;height:36px;flex:0 0 36px}
+.logo .wordmark{color:#fff}.logo .wordmark b{font:inherit;color:var(--lime)}
+.story h2{font:500 clamp(38px,6vw,62px)/.97 Georgia,serif;letter-spacing:-.055em;margin:0 0 12px}
+.story p{margin:0;color:#cdddd0;font-size:14px;max-width:265px}
+.card{padding:37px 28px}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--forest);margin:0 0 9px}
+h1{font:500 39px/1.04 Georgia,serif;letter-spacing:-.04em;margin:0 0 8px}
+p.sub{margin:0 0 20px;color:#53635b;font-size:14px}
+label{display:block;font-weight:700;font-size:13px;margin-bottom:13px}
+input:not([type=hidden]){display:block;width:100%;margin-top:5px;padding:10px 12px;background:#fffef9;color:var(--ink);border:1px solid var(--line);border-radius:10px;font:16px/1.5 system-ui,sans-serif;min-height:46px}
+:where(input,button,a):focus-visible{outline:2px solid var(--forest);outline-offset:3px}
+button,.google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:46px;padding:10px;border-radius:10px;font:700 14px system-ui,sans-serif;cursor:pointer;text-decoration:none}
+button{border:1px solid var(--forest);background:var(--forest);color:#fff;margin-top:5px}
+button:hover{background:#153b2c}
+.google{border:1px solid var(--line);background:#fff;color:var(--ink)}
+.google:hover{background:#edf0e6}
+.google svg{width:18px;height:18px}
+.or{display:flex;align-items:center;gap:10px;margin:15px 0;color:#53635b;font-size:12px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.message{background:#f9e8e3;color:#8a3226;border-radius:9px;padding:8px 10px;font-size:13px}
+.message.ok{background:#edf3e4;color:var(--forest)}
+footer{display:flex;gap:6px 11px;flex-wrap:wrap;margin-top:16px;color:#53635b;font-size:12px}
+footer a{color:var(--forest)}
+@media(max-width:625px){
+  body{padding:16px;place-items:start center}
+  main{grid-template-columns:1fr;max-width:420px;border-radius:20px;margin-block:clamp(0px,4vh,30px)}
+  .story{min-height:0;padding:16px 18px}.story>div:last-child{display:none}
+  .card{padding:21px 18px 23px}.logo{font-size:23px}.logo svg{width:30px;height:30px;flex-basis:30px}
+  h1{font-size:35px}
+}
 </style>
 </head>
 <body>
 <main>
-<div class="logo"><svg viewBox="0 0 36 36"><rect x="3" y="5" width="22" height="28" rx="5" transform="rotate(-12 14 19)" fill="#b6a6ff"/><rect x="10" y="2" width="23" height="29" rx="5" fill="#6743e9"/><path stroke="white" stroke-width="2.4" d="M16 10h11M16 16h11M16 22h6"/></svg>neat<span>cv.</span></div>
-<h1>Studio sign-in</h1>
+<aside class="story" aria-label="NeatCV Studio">
+<div class="logo"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="5" width="22" height="28" rx="5" transform="rotate(-12 14 19)" fill="#8cab91"/><rect x="10" y="2" width="23" height="29" rx="5" fill="#d9e885"/><path d="M16 10h11M16 16h11M16 22h6" fill="none" stroke="#204c3b" stroke-width="2.4" stroke-linecap="round"/></svg><span class="wordmark">neat<b>cv.</b></span></div>
+<div><h2>Make the first page count.</h2><p>One workspace for customer orders, CV drafts and reviews.</p></div>
+</aside>
+<section class="card" aria-labelledby="signInTitle">
+<p class="eyebrow">Staff workspace</p>
+<h1 id="signInTitle">Studio sign-in</h1>
 <p class="sub">For NeatCV admins and staff.</p>
 {{MESSAGE}}
 {{GOOGLE}}
@@ -43,7 +64,8 @@ footer a{color:#6743e9}
 <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
 <button>Sign in</button>
 </form>
-<footer><a href="/">← Back to the gallery</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></footer>
+<footer><a href="/">← Back to the gallery</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>
+</section>
 </main>
 </body>
 </html>

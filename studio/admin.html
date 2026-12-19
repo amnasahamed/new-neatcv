@@ -8,20 +8,22 @@
 <script type="module" src="/studio/admin.js"></script>
 </head>
 <body>
-<header><div class="wrap row">
-<a class="logo" href="/"><svg viewBox="0 0 36 36"><rect x="3" y="5" width="22" height="28" rx="5" transform="rotate(-12 14 19)" fill="#b6a6ff"/><rect x="10" y="2" width="23" height="29" rx="5" fill="#6743e9"/><path stroke="white" stroke-width="2.4" d="M16 10h11M16 16h11M16 22h6"/></svg>neat<span>cv.</span></a>
-<nav id="tabs"><button data-tab="orders">Orders</button><button data-tab="insights">Insights</button><button data-tab="team">Team</button><button data-tab="settings">Settings</button></nav>
-<a class="studio" href="/create">Open studio ↗</a><form method="post" action="/auth/logout" class="signout"><button>Sign out</button></form></div></header>
-<main class="wrap">
-<div class="row title"><div><small id="identity"></small><h1 id="heading">Orders</h1></div><button id="new" class="primary" hidden>＋ New order</button></div>
-<section id="orders">
-<div id="metrics"></div>
-<div class="panel">
-<div class="filters"><input id="search" type="search" placeholder="Name, phone or order #" aria-label="Search orders">
-<select aria-label="Status" id="filter"></select><select aria-label="Assignee" id="owner"></select>
-<button id="refresh" aria-label="Refresh orders">↻</button><button id="csv">Export CSV</button></div>
-<div class="row sub"><strong id="total"></strong><button id="archive">View archive</button></div>
-<div id="list"></div></div>
+<a class="skip-link" href="#workspace">Skip to workspace</a>
+<header class="workspace-nav"><div class="wrap row appbar">
+<a class="logo" href="/" aria-label="NeatCV public gallery"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="5" width="22" height="28" rx="5" transform="rotate(-12 14 19)" fill="#8cab91"/><rect x="10" y="2" width="23" height="29" rx="5" fill="#d9e885"/><path d="M16 10h11M16 16h11M16 22h6" fill="none" stroke="#204c3b" stroke-width="2.4" stroke-linecap="round"/></svg><span class="wordmark">neat<b>cv.</b></span><span class="logo-divider" aria-hidden="true"></span><small>Workspace</small></a>
+<nav id="tabs" aria-label="Workspace sections"><button data-tab="orders">Orders</button><button data-tab="insights">Insights</button><button data-tab="team">Team</button><button data-tab="settings">Settings</button></nav>
+<div class="nav-actions"><a class="studio" href="/create"><span>CV Studio</span><span aria-hidden="true">↗</span></a><form method="post" action="/auth/logout" class="signout"><button>Sign out</button></form></div></div></header>
+<main class="wrap" id="workspace" tabindex="-1">
+<div class="row title"><div><small id="identity">NeatCV workspace</small><h1 id="heading">Orders</h1><p id="viewDescription">Keep every CV request moving, from first enquiry to delivery.</p></div><button id="new" class="primary" hidden><span aria-hidden="true">+</span> New order</button></div>
+<section id="orders" aria-label="Order workspace">
+<div id="metrics" aria-label="Quick order filters"></div>
+<div class="panel order-panel">
+<div class="row queue-head"><div><h2 id="queueTitle">Order queue</h2><p id="total" aria-live="polite">Loading orders…</p></div><button type="button" id="archive" hidden>View archive</button></div>
+<div class="filters" aria-label="Order filters"><div class="search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2"/><path d="m15 15 4.5 4.5"/></svg><input id="search" type="search" placeholder="Search name, phone, or order #" aria-label="Search orders"></div>
+<select aria-label="Status" id="filter"></select><select aria-label="Assignee" id="owner" hidden></select>
+<select aria-label="Order sort" id="sort"><option value="priority">Due first</option><option value="newest">Newest first</option></select>
+<button type="button" id="refresh" aria-label="Refresh orders" title="Refresh orders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10a7 7 0 1 0 .1 4M19 5v5h-5"/></svg></button><button type="button" id="csv" hidden>Export CSV</button></div>
+<div id="list" aria-label="Orders"></div></div>
 </section>
 <section hidden id="insights" class="columns"></section>
 <section hidden id="team" class="columns">
@@ -66,10 +68,10 @@
 </form>
 <br><div class="columns">
 <div class="panel pad"><h2>Backups</h2>
-<p>Download a complete copy of orders, CVs, team accounts, gallery settings and AI usage. It contains customer personal data: keep it in private, secure storage. Customer uploads, CV version history and the AI key are not included.</p>
+<p>Download a copy of orders, saved CVs, team accounts, gallery settings and AI usage. It contains customer personal data: keep it in private, secure storage. Customer uploads, CV version history and the AI key are not included.</p>
 <div class="group" style="flex-wrap:wrap"><button type="button" class="primary" id="backup">Download backup</button><button type="button" id="restoreFile">Restore from backup…</button></div>
 <input type="file" id="backupFile" accept=".json,application/json" hidden>
-<p>Restoring replaces all current orders, CVs, team accounts and settings with the file’s contents. A backup of the current data downloads first.</p>
+<p class="warning-note"><strong>Before restoring:</strong> Current originals and CV version history will be removed. The automatic pre-restore download does not include them. A file restore replaces existing order, saved CV, team and settings records.</p>
 </div>
 <form class="panel pad" id="googleForm"><h2>Sign in with Google</h2>
 <p id="googleStatus"></p>
@@ -84,9 +86,9 @@
 </div></div>
 </section>
 </main>
-<dialog id="drawer">
+<dialog id="drawer" aria-labelledby="orderTitle">
 <form id="edit">
-<div class="row"><h2 id="orderTitle"></h2><button class="close" type="button" aria-label="Close">×</button></div>
+<div class="row drawer-heading"><div><p class="eyebrow">Customer order</p><h2 id="orderTitle"></h2><p id="drawerNote"></p></div><button class="close" type="button" aria-label="Close">×</button></div>
 <div class="pair"><label>Customer<input required name="name" maxlength="100"></label><label>Phone with country code<input required type="tel" name="phone" maxlength="24"></label></div>
 <div id="contact" class="group"></div>
 <div class="pair"><label>Design<select name="design"></select></label><label>Status<select name="status"></select></label></div>

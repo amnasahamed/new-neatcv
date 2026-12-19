@@ -34,7 +34,16 @@ function opts(select,items){
 const who=login=>login?team.find(t=>t.login===login)?.name||login+' (removed)':'Unassigned'
 const done=o=>['Delivered','Cancelled'].includes(o.status)
 const date=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
-const late=o=>!done(o)&&o.due&&new Date(o.due+'T23:59:59')<new Date()
+const dayKey=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+const late=o=>!done(o)&&o.due&&o.due<dayKey()
+const dueLabel=o=>!o.due?'No due date':!done(o)&&o.due===dayKey()?'Due today':date(o.due+'T12:00')
+const initials=name=>(name||'?').trim().split(/\s+/).slice(0,2).map(x=>Array.from(x)[0]||'').join('').toUpperCase()
+function clearFilters(){
+  metric=''
+  for(const key of ['filter','owner','search'])$(key).value=''
+  draw()
+  $('search').focus()
+}
 const filters={'Open':o=>!done(o),'Unassigned':o=>!o.owner&&!done(o),'Overdue':late,'In review':o=>o.status==='Review','Delivered':o=>o.status==='Delivered'}
 function draw(){
   const pool=orders.filter(o=>o.archived===archive)
@@ -48,27 +57,56 @@ function draw(){
   const term=$('search').value.trim().toLowerCase()
   rows=pool.filter(o=>(!metric||filters[metric](o))&&(!$('filter').value||o.status===$('filter').value)&&
     (!$('owner').value||o.owner===$('owner').value)&&('#'+o.id+' '+o.name+' '+o.phone+' '+o.design+' '+who(o.owner)).toLowerCase().includes(term))
-  $('total').textContent=rows.length+(archive?' archived':'')+' order'+(rows.length===1?'':'s')
+  if($('sort').value==='newest'||archive)rows.sort((a,b)=>Number(b.id)-Number(a.id))
+  else rows.sort((a,b)=>Number(done(a))-Number(done(b))||(a.due||'9999').localeCompare(b.due||'9999')||Number(b.id)-Number(a.id))
+  $('queueTitle').textContent=archive?'Archived orders':admin?'Order queue':'Your queue'
+  $('total').textContent=rows.length===pool.length
+    ?rows.length+' '+(archive?'archived ':'')+'order'+(rows.length===1?'':'s')
+    :rows.length+' of '+pool.length+' orders'
   $('archive').textContent=archive?'Back to orders':'View archive'
+  $('csv').disabled=!rows.length
   const list=$('list')
   list.replaceChildren()
   if(!rows.length){
     const empty=el('div',undefined,'empty')
-    empty.append(el('div','✧','spark'),el('h2',pool.length?'No matching orders':archive?'Archive is empty':admin?'Ready for your first order':'No assigned orders'),
-      el('p',pool.length?'Try changing your search or filters.':archive?'Archived orders will appear here.':admin?'Callback requests appear here. Add WhatsApp enquiries with New order.':'Your assigned requests will appear here.'))
-    if(admin&&!pool.length&&!archive)empty.append(button('Add an order',()=>edit()))
+    const glyph=el('div',pool.length?'⌕':archive?'↶':'□','spark')
+    glyph.setAttribute('aria-hidden','true')
+    empty.append(glyph,el('h2',pool.length?'No matching orders':archive?'Archive is empty':admin?'Ready for your first order':'You’re all caught up'),
+      el('p',pool.length?'Try a different search or reset the filters.':archive?'Archived orders will appear here.':admin?'Callback requests appear here. Use New order for WhatsApp enquiries.':'Orders assigned to you will appear here.'))
+    if(pool.length)empty.append(button('Reset filters',clearFilters))
+    if(admin&&!pool.length&&!archive){
+      const add=button('Add an order',()=>edit())
+      add.className='primary'
+      empty.append(add)
+    }
     list.append(empty)
     return
   }
   const header=el('div',undefined,'entry labels')
+  header.setAttribute('aria-hidden','true')
   for(const title of ['Customer','Design','Assigned to','Due date','Status',''])header.append(el('span',title))
   list.append(header)
   for(const o of rows){
     const b=button('',()=>edit(o))
     b.className='entry'
-    const name=el('span',o.name,'customer')
-    name.append(el('small','#'+o.id+' · '+o.source+(o.expires?' · CV attached':'')))
-    b.append(name,el('span',o.design),el('span',who(o.owner)),el('span',o.due?date(o.due+'T12:00'):'No due date',late(o)?'late':''),el('span',o.status,'badge s'+states.indexOf(o.status)),el('span','›','arrow'))
+    if(late(o))b.classList.add('is-overdue')
+    const name=el('span',undefined,'customer')
+    const av=el('span',initials(o.name),'avatar')
+    av.setAttribute('aria-hidden','true')
+    const copy=el('span',undefined,'customer-copy')
+    copy.append(el('strong',o.name),el('small','#'+o.id+' · '+o.source+(o.expires?' · CV attached':'')))
+    name.append(av,copy)
+    const design=el('span',o.design,'design-cell')
+    design.dataset.label='Design'
+    const owner=el('span',who(o.owner),'owner-cell')
+    owner.dataset.label='Assigned to'
+    const due=el('span',dueLabel(o),'due-cell')
+    due.dataset.label=late(o)?'Overdue':'Due date'
+    if(late(o))due.classList.add('late')
+    else if(dueLabel(o)==='Due today')due.classList.add('today')
+    const arrow=el('span','›','arrow')
+    arrow.setAttribute('aria-hidden','true')
+    b.append(name,design,owner,due,el('span',o.status,'badge s'+states.indexOf(o.status)),arrow)
     list.append(b)
   }
 }
@@ -76,6 +114,7 @@ function edit(o){
   current=o||{name:'',phone:'',design:designs[0],status:'New',owner:'',due:'',notes:'',payment:'Pending',archived:false}
   const locked=!admin&&done(current)
   $('orderTitle').textContent=o?'Order #'+o.id:'New order'
+  $('drawerNote').textContent=o?o.status+' · '+dueLabel(o):'Start with the customer’s contact and design preference.'
   opts(field('owner'),[['','Unassigned'],...team.filter(t=>t.active||t.login===current.owner).map(t=>[t.login,t.name])])
   opts(field('status'),admin||locked?states:states.slice(0,4))
   for(const k of ['name','phone','design','status','owner','due','notes','payment']){
@@ -155,8 +194,11 @@ $('new').onclick=()=>edit()
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 $('archive').onclick=()=>{archive=!archive;metric='';draw()}
 $('filter').onchange=()=>{metric='';draw()}
-$('owner').onchange=$('search').oninput=draw
-$('refresh').onclick=async()=>{await load();msg('Orders refreshed')}
+$('owner').onchange=$('sort').onchange=$('search').oninput=draw
+$('refresh').onclick=async()=>{
+  $('refresh').disabled=true
+  try{await load();msg('Orders refreshed')}finally{$('refresh').disabled=false}
+}
 $('csv').onclick=()=>{
   const keys=['id','name','phone','design','owner','due','status','payment','source']
   const quote=v=>'"'+(/^[\s=+@-]/.test(v)?"'":'')+String(v).replaceAll('"','""')+'"'
@@ -279,7 +321,7 @@ $('backupFile').onchange=async e=>{
   try{data=JSON.parse(await file.text());if(data.format!=='neatcv-backup')throw Error()}
   catch{return alert('This is not a NeatCV backup file.')}
   const summary=data.orders.length+' orders and '+data.team.length+' team accounts from '+new Date(data.created).toLocaleString()
-  if(prompt('Restore '+summary+'?\n\nAll current data will be replaced. A backup of the current data downloads first.\n\nType RESTORE to continue.')!=='RESTORE')return
+  if(prompt('Restore '+summary+'?\n\nCurrent records will be replaced. Original uploads and CV version history are removed and are NOT included in the pre-restore download.\n\nType RESTORE to continue.')!=='RESTORE')return
   await downloadBackup('neatcv-before-restore')
   const result=await api('restore',{confirm:'RESTORE',backup:data})
   await load()
@@ -333,7 +375,16 @@ function tab(){
     const selected=b.dataset.tab===key
     b.setAttribute('aria-pressed',selected)
     $(b.dataset.tab).hidden=!selected
-    if(selected)$('heading').textContent=admin?b.textContent:'My orders'
+    if(selected){
+      $('heading').textContent=admin?b.textContent:'My orders'
+      $('viewDescription').textContent=admin?{
+        orders:'Keep every CV request moving, from first enquiry to delivery.',
+        insights:'See which designs customers request and how orders are progressing.',
+        team:'Set up staff access and see who has work assigned.',
+        settings:'Manage the gallery, AI connections, and workspace access.'
+      }[key]:'Review your assignments, update progress, and open the CV editor.'
+      document.title='NeatCV · '+$('heading').textContent
+    }
     b.onclick=()=>location.hash=b.dataset.tab
   }
   $('new').hidden=!admin||key!=='orders'

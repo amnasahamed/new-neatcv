@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#fcfbf8">
+<meta name="theme-color" content="#f7f5ee">
 <title>NeatCV — Professional CV designs, personalised for you</title>
 <meta name="description" content="Choose from 10 professional one-page CV designs, with or without a photo. The NeatCV team personalises your CV with your details and experience. Ideal for freshers and first jobs.">
 <meta name="robots" content="index,follow,max-image-preview:large">
@@ -144,18 +144,193 @@ header{height:56px}.intro{margin:11px auto 14px}h1{font-size:min(9.6vw,39px)}
 #callback input{display:block;width:100%;margin-top:6px;background:white;font:16px DM, sans-serif;border-radius:12px;border:1px solid #d7d3df;padding:13px}
 #feedback{font-weight:600;color:var(--purple)}
 #feedback:empty{display:none}
+:root{--ink:#172a24;--purple:#204c3b;--muted:#536359;--paper:#f7f5ee;--lime:#d9e885;--line:#d8ddd1;--white:#fffdf7;--display:Instrument,Georgia,serif}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--ink)}
+a{text-underline-offset:.23em}
+:focus-visible{outline:3px solid #6f8a45;outline-offset:4px}
+button:active{scale:none}
+.skipLink{position:fixed;z-index:20;left:16px;top:12px;padding:12px 18px;background:var(--ink);color:#fff;border-radius:8px;translate:0 -140%}
+.skipLink:focus{translate:none}
+[hidden]{display:none!important}
+.shell{width:min(100% - 80px,1376px);margin-inline:auto}
+main{display:block;height:auto;min-height:0;overflow:visible}
+.siteHeader{height:80px;margin:0 auto;padding:0;border-color:var(--line)}
+.logo{font-size:29px;letter-spacing:-1.7px;gap:8px;white-space:nowrap}
+.logo svg{width:33px;height:33px;margin:0}
+.logo span{margin-left:-8px}
+.siteBadge,.eyebrow,.figureLabel,.stepIndex,.galleryCount{font-weight:750;font-size:11px;text-transform:uppercase;letter-spacing:.17em}
+.siteBadge{margin:0 auto;padding:0 12px;color:var(--muted)}
+.siteHeader nav{gap:20px}
+.siteHeader nav button{padding:0 10px}
+#all{border:1px solid #9daa9e;background:transparent;padding:0 16px;min-height:44px}
+#all:hover{background:#e8ebdd}
+.hero{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);align-items:center;gap:clamp(26px,5.4vw,82px);padding-block:44px 54px}
+.intro{margin:0;text-align:left;padding-bottom:0;text-wrap:initial}
+.eyebrow{display:flex;gap:9px;align-items:center;margin:0;color:#33553f}
+.eyebrow:before{content:"";width:9px;height:9px;background:#79994d;border-radius:50%;box-shadow:0 0 0 3px #dde7ca}
+h1,h1 em,.sectionHead h2,.howHeading,.faqHeading{font-family:var(--display);font-weight:400}
+h1{font-size:clamp(60px,7.2vw,120px);letter-spacing:-.058em;line-height:.88;margin:24px 0 22px;text-wrap:balance}
+h1 em{font-size:1em;color:#315d45;line-height:inherit;letter-spacing:inherit}
+.intro>p:not(.eyebrow){font-size:clamp(17px,1.6vw,21px);line-height:1.55;max-width:35ch;margin:0;color:var(--muted)}
+.actions{display:flex;gap:13px;align-items:center;flex-wrap:wrap;margin-top:29px}
+.primary{background:var(--ink);border:1px solid var(--ink);color:#fff;min-height:49px;border-radius:10px;padding:0 17px;gap:9px;font-size:15px;box-shadow:none;text-decoration:none}
+.primary svg{margin:0;width:18px}
+.primary:hover{background:#315d45;border-color:#315d45}
+.heroAction{min-height:53px;background:var(--lime);color:var(--ink);border-color:#a5b75e;padding:0 18px}
+.heroAction:hover{background:#cfdf6e;color:var(--ink)}
+.textLink{display:inline-flex;align-items:center;min-height:45px;font-weight:700;color:#365544;font-size:14px}
+.heroNotes{display:flex;gap:9px;flex-wrap:wrap;list-style:none;padding:0;margin:25px 0 0}
+.heroNotes li{border:1px solid #d7ded0;border-radius:100px;padding:6px 10px;color:#405447;font-size:12px;font-weight:650}
+.feature{min-width:0;border:1px solid #c7d2c1;border-radius:22px;background:#edf0e5;padding:9px;box-shadow:0 15px 60px #23412c12}
+#stage{width:100%;max-width:none;min-height:0;aspect-ratio:1.26;isolation:isolate;overflow:hidden;border-radius:15px;background:#35563f;container-type:normal;flex:none}
+#stage:after{display:none}
+.deck{position:absolute;inset:0;left:0;translate:none;width:100%;height:100%}
+.card{border-radius:0;background:transparent;inset:0;overflow:visible;display:grid;place-items:center}
+.card:before,.card:after{display:none}
+#current{z-index:2;background:radial-gradient(ellipse at 56% 25%,#527a54 0%,#335940 60%,#274932 100%);overflow:hidden}
+#current:before{display:block;position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border:0;border-radius:0;background:repeating-linear-gradient(115deg,transparent 0 55px,#e8efd80c 55px 56px);box-shadow:none}
+#current:after{display:block;height:84%;width:auto;aspect-ratio:.706;left:50%;top:50%;translate:-43% -49%;transform:rotate(9deg);border-radius:3px;border:1px solid #e2efc799;background:#a7c49a73;box-shadow:0 14px 30px #162e2642}
+.card img{position:absolute;inset:0;margin:auto;width:auto;height:83%;max-height:none;max-width:74%;object-fit:contain;z-index:2;transform:rotate(-5deg);border-radius:3px;box-shadow:4px 9px 25px #132b27a6}
+.side{display:none}
+.figureLabel{position:absolute;top:15px;left:15px;z-index:3;color:#edf4e5;pointer-events:none}
+#count{top:auto;bottom:13px;left:14px;z-index:3;background:#173423;color:#fff;box-shadow:0 0 0 1px #b9d3b67a;font-size:11px}
+.round{height:44px;width:44px;border:1px solid #ced7ca;background:var(--white);border-radius:50%;color:var(--ink);box-shadow:none}
+.round:hover{background:var(--lime);color:var(--ink)}
+.deck .round{z-index:3}
+#save,#expand{right:13px}
+#save{top:13px}
+#expand{bottom:13px}
+#prev,#next{width:44px;height:44px;top:50%;translate:0 -50%}
+#prev{left:13px}
+#next{left:auto;right:13px}
+#prev svg,#next svg{width:20px;height:20px}
+#dots{height:32px}
+#dots button{width:18px}
+#dots button:before{height:5px;width:5px;background:#9caaa0}
+#dots [aria-current]{width:23px}
+#dots [aria-current]:before{width:16px;background:#2f6049}
+.details{width:auto;margin:0 6px 5px;gap:10px;min-height:55px;display:flex;align-items:center}
+.details h2{font-size:21px;letter-spacing:-.55px}
+.details .heading{display:flex;gap:7px;flex-wrap:wrap}
+#type{background:#e1ead5;color:#284a34;padding:4px 8px;font-size:10px}
+#role{font-size:13px;line-height:1.25}
+.details .primary{white-space:nowrap;width:auto;margin:0;min-height:44px;padding:0 13px}
+.collection{border-top:1px solid var(--line);padding:47px 0 56px;scroll-margin-top:12px}
+.sectionHead{display:flex;justify-content:space-between;align-items:end;gap:18px}
+.sectionHead h2,.howHeading,.faqHeading{font-size:clamp(42px,5.5vw,77px);letter-spacing:-.045em;line-height:.94;margin:13px 0 0}
+.sectionHead p:not(.eyebrow){max-width:43ch;margin:0}
+.galleryBar{display:flex;align-items:center;justify-content:space-between;margin:27px 0 16px;border-top:1px solid var(--line);padding-top:13px;gap:12px}
+.filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.filters button{min-height:42px;border:1px solid #cbd6c8;border-radius:40px;padding:0 14px;color:#304c3d;font-size:13px;font-weight:700}
+.filters button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.galleryCount{white-space:nowrap;color:#465c4e}
+.catalogue{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.catalogue .tile{min-width:0;border:1px solid #d5ddd2;border-radius:14px;background:var(--white);padding:6px;display:block;position:relative}
+.catalogue .tile:hover{border-color:#668365}
+.tile .paperWell{display:grid;place-items:center;margin:0;background:var(--bg);padding:11%;border-radius:9px;aspect-ratio:1.04}
+.tile .paperWell img{height:100%;width:100%;object-fit:contain;max-height:196px;box-shadow:none;filter:drop-shadow(0 3px 6px #182b2540)}
+.tile .tileLabel{display:flex;justify-content:space-between;align-items:center;padding:10px 5px 6px;gap:3px}
+.tile .tileLabel svg{width:17px;height:17px}
+.tile small{font-size:12px}
+.tile .tileName{display:block;font-size:16px;line-height:1.2;color:var(--ink)}
+.info{width:min(100% - 80px,1376px);padding:45px 0 0}
+.info .howHeading,.info .faqHeading{margin:12px 0 26px}
+.steps{gap:13px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.steps li{min-height:154px;border-radius:14px;background:#edf0e4;border-color:#d6dfd3;padding:17px;gap:7px}
+.steps li:before{counter-increment:s;content:"0" counter(s);font-size:12px;letter-spacing:.14em;color:#426149;margin-bottom:5px}
+.steps li b{font-size:18px}
+.faqPanel{margin:46px 0 0;border-top:1px solid var(--line);padding-top:38px;display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1fr);gap:36px}
+.faq details{border-color:var(--line)}
+.faq summary{min-height:32px;align-content:center;color:var(--ink)}
+.foot{padding:21px 0;margin:35px 0 0;border-top:1px solid var(--line)}
+dialog{background:var(--paper);border:1px solid #c5d3c8;border-radius:18px;max-height:93dvh}
+dialog::backdrop{background:#13281eb8}
+.bar{border-bottom:1px solid var(--line);padding:12px 16px}
+.bar h2{font-size:22px;letter-spacing:-.4px}
+#listFilters{padding:14px 16px}
+#grid{padding:0 16px 18px;gap:10px}
+#grid .tile{border:1px solid var(--line);border-radius:12px;padding:5px;background:var(--white)}
+#grid .paperWell{aspect-ratio:1.12}
+#grid .tileLabel{padding:8px 5px}
+#zoom{border:0;background:#142821}
+#zoom .bar{border-color:#466050}
+#order{width:min(calc(100% - 24px),465px)}
+.orderBody{padding:16px}
+.orderBody .row{background:#e7edda;border:1px solid #d1dfcb;border-radius:9px;padding:13px}
+.orderBody .primary{margin-bottom:3px}
+#callback input,textarea{border-color:#b9c9ba;border-radius:8px}
+#callback .primary{margin-top:2px}
+#message{height:86px}
+#feedback:not(:empty){background:#e6eddd;border-radius:10px;padding:11px 12px}
+@media(max-width:1050px){.catalogue{grid-template-columns:repeat(4,minmax(0,1fr))}.hero{gap:28px}.heroNotes{margin-top:19px}}
+@media(max-width:760px){
+ .shell,.info{width:calc(100% - 34px)}
+ .siteHeader{height:64px;padding:0}
+ .siteBadge{display:none}
+ .siteHeader nav{gap:3px}
+ .siteHeader nav button{font-size:12px;gap:5px;padding:0 7px}
+ .siteHeader nav button svg{width:17px}
+ #all{padding:0 9px;min-height:42px}
+ .logo{font-size:24px;gap:5px}
+ .logo svg{width:27px;height:27px}
+ .logo span{margin-left:-5px}
+ .hero{grid-template-columns:1fr;gap:23px;padding:27px 0 34px}
+ h1{font-size:clamp(57px,11.6vw,86px);margin:17px 0 13px}
+ .intro>p:not(.eyebrow){font-size:16px;margin:0}
+ .heroNotes{margin-top:14px;gap:6px}
+ .heroNotes li{font-size:11px;padding:5px 8px}
+ .actions{margin-top:15px;gap:13px}
+ .heroAction{min-height:48px}
+ .feature{border-radius:17px;padding:6px}
+ #stage{aspect-ratio:1.34;border-radius:12px}
+ #save,#expand,#next{right:9px}
+ #prev{left:9px}
+ #save{top:9px}
+ #expand{bottom:9px}
+ #count{left:9px;bottom:9px}
+ .figureLabel{display:none}
+ #dots{height:27px}
+ .details{margin:0 2px 2px;min-height:48px}
+ .details h2{font-size:19px}
+ .details .primary{font-size:13px;padding-inline:9px;min-height:43px;gap:5px}
+ .collection{padding:32px 0 40px}
+ .sectionHead{display:block}
+ .sectionHead p:not(.eyebrow){margin:10px 0 0}
+ .galleryBar{margin-top:17px}
+ .galleryCount{font-size:10px;letter-spacing:.03em}
+ .filters button{padding:0 9px;font-size:12px;min-height:40px}
+ .catalogue{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .faqPanel{grid-template-columns:1fr;gap:8px;margin-top:30px;padding-top:30px}
+ .info{padding-top:33px}
+}
+@media(max-width:470px){.catalogue{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:1fr;gap:8px}.steps li{min-height:0}.tile .tileName{font-size:14px}}
+@media(max-width:360px){.shell,.info{width:calc(100% - 24px)}.siteHeader nav button{font-size:11px}.galleryCount{max-width:42px;white-space:normal;text-align:right}.heroNotes li{padding-inline:7px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
-<main>
-<header>
-<div class="logo"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="5" width="22" height="28" rx="5" transform="rotate(-12 14 19)" fill="#b6a6ff"/><rect x="10" y="2" width="23" height="29" rx="5" fill="#6743e9"/><path stroke="white" stroke-width="2.4" d="M16 10h11M16 16h11M16 22h6"/></svg>neat<span>cv.</span></div>
-<nav><button id="saved" data-icon="heart">Saved</button><button id="all" data-icon="grid">All designs</button></nav>
+<a class="skipLink" href="#collection">Skip to designs</a>
+<main id="main">
+<header class="siteHeader shell">
+<div class="logo"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="5" width="22" height="28" rx="5" transform="rotate(-12 14 19)" fill="#a8bb88"/><rect x="10" y="2" width="23" height="29" rx="5" fill="#204c3b"/><path stroke="white" stroke-width="2.4" d="M16 10h11M16 16h11M16 22h6"/></svg>neat<span>cv.</span></div>
+<span class="siteBadge">The career design studio</span><nav aria-label="Gallery"><button id="saved" data-icon="heart">Saved</button><button id="all" data-icon="grid">All designs</button></nav>
 </header>
-<div class="intro"><h1>Find your CV <em>style<svg viewBox="0 0 26 26"><path d="M4 11 8 2M11 16 21 9M14 23 24 22"/></svg></em></h1>
-<p>Pick a design. Our team will personalise your CV with your details.</p></div>
+<div class="hero shell">
+ <div class="intro">
+  <p class="eyebrow">Personalised CV service</p>
+  <h1>Make your first<br class="heroBreak"> <em>impression.</em></h1>
+  <p>You bring the education, projects and experience. We shape them into a clear one-page CV for your next role.</p>
+  <div class="actions">
+   <a class="primary heroAction" href="#collection">Explore CV designs <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
+   <a class="textLink" href="#howTitle">How it works</a>
+  </div>
+  <ul class="heroNotes" aria-label="What you get"><li>Made for freshers</li><li>Photo-free options</li><li>Personalised by our team</li></ul>
+ </div>
+ <div class="feature" id="feature">
 <section id="stage" aria-label="CV designs" aria-roledescription="carousel">
 <div class="deck">
+<span class="figureLabel" aria-hidden="true">From the collection</span>
 <button id="left" class="card side" tabindex="-1" aria-hidden="true"><img alt=""></button>
 <button id="right" class="card side" tabindex="-1" aria-hidden="true"><img alt=""></button>
 <button id="current" class="card" aria-label="Enlarge CV"><img id="cv" alt=""></button>
@@ -167,15 +342,34 @@ header{height:56px}.intro{margin:11px auto 14px}h1{font-size:min(9.6vw,39px)}
 </div></section>
 <div id="dots"></div>
 <div class="details row"><div aria-live="polite"><div class="heading"><h2 id="name"></h2><span id="type"></span></div><p id="role"></p></div>
-<button class="primary" id="buy">Choose this design</button></div>
+<button class="primary" id="buy">Choose design</button></div>
+ </div>
+</div>
+<section class="collection shell" id="collection" tabindex="-1" aria-labelledby="collectionTitle">
+ <div class="sectionHead">
+  <div><p class="eyebrow">The CV catalogue</p><h2 id="collectionTitle">Find your layout.</h2></div>
+  <p>Start with a single-column, photo-free design for online job portals. Choose a portrait layout when a photo is requested.</p>
+ </div>
+ <div class="galleryBar">
+  <div class="filters" id="catalogueFilters" role="group" aria-label="Filter designs by photo">
+   <button type="button" data-filter="all" aria-pressed="true">All designs</button>
+   <button type="button" data-filter="no-photo" aria-pressed="false">Photo-free</button>
+   <button type="button" data-filter="photo" aria-pressed="false">With photo</button>
+  </div>
+  <span class="galleryCount" id="galleryCount" role="status"></span>
+ </div>
+ <div class="catalogue" id="catalogue"></div>
+ <p id="emptyCatalogue" hidden>No designs match this filter.</p>
+</section>
 </main>
 <section class="info" aria-labelledby="howTitle">
-<h2 id="howTitle">How NeatCV works</h2>
+<p class="eyebrow">From sample to your CV</p><h2 class="howHeading" id="howTitle">How NeatCV works.</h2>
 <ol class="steps">
 <li><b>Choose a design</b><span>Browse ten one-page A4 CV designs, with or without a photo.</span></li>
 <li><b>Share your details</b><span>Request a callback or message us on WhatsApp. Send your details or your existing CV.</span></li>
 <li><b>Get your CV</b><span>Our team personalises the design with your education, skills and experience.</span></li>
 </ol>
+<div id="designDirectory">
 <h2>CV designs for freshers and first jobs</h2>
 <ul class="designs">
 <li data-design="Cobalt"><b>Cobalt</b><span>Photo-free · sample Software Developer CV</span></li>
@@ -189,7 +383,9 @@ header{height:56px}.intro{margin:11px auto 14px}h1{font-size:min(9.6vw,39px)}
 <li data-design="Indigo"><b>Indigo</b><span>With photo, plus a photo-free version · sample Digital Marketing Assistant CV</span></li>
 <li data-design="Copper"><b>Copper</b><span>With photo, plus a photo-free version · sample Customer Support Associate CV</span></li>
 </ul>
-<h2>Frequently asked questions</h2>
+</div>
+<div class="faqPanel">
+<div><p class="eyebrow">Before you choose</p><h2 class="faqHeading">Good to know.</h2></div>
 <div class="faq">
 <details><summary>How does NeatCV work?</summary><p>Pick a CV design you like, then request a callback or message us on WhatsApp. Share your details or your existing CV, and our team edits the design for you.</p></details>
 <details><summary>Do I need to write my CV myself?</summary><p>No. Send your details or an old CV and the NeatCV team prepares the text in your chosen design.</p></details>
@@ -197,10 +393,16 @@ header{height:56px}.intro{margin:11px auto 14px}h1{font-size:min(9.6vw,39px)}
 <details><summary>Are the CVs one page?</summary><p>Yes. Every NeatCV design is a single A4 page, which suits fresher and early-career applications.</p></details>
 <details><summary>What happens to the CV I upload?</summary><p>Uploaded CVs are used only to prepare your new CV and are deleted after 7 days.</p></details>
 </div>
+</div>
 <p class="foot">© NeatCV · Professional CV design service · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></p>
 </section>
 <dialog id="browser" aria-labelledby="listTitle"><div class="bar"><h2 id="listTitle"></h2><button class="round close" data-icon="close" aria-label="Close"></button></div>
-<div id="grid"></div><div id="empty"><h2>No saved designs yet</h2><p>Tap the heart on a CV to keep it here on this device.</p><button class="primary close">Explore designs</button></div></dialog>
+<div class="filters" id="listFilters" role="group" aria-label="Filter this list by photo">
+<button type="button" data-filter="all" aria-pressed="true">All designs</button>
+<button type="button" data-filter="no-photo" aria-pressed="false">Photo-free</button>
+<button type="button" data-filter="photo" aria-pressed="false">With photo</button>
+</div>
+<div id="grid"></div><div id="empty"><h2 id="emptyTitle">No saved designs yet</h2><p id="emptyHelp">Tap the heart on a CV to keep it here on this device.</p><button class="primary close">Back to gallery</button></div></dialog>
 <dialog id="zoom" aria-labelledby="zoomTitle"><div class="bar"><h2 id="zoomTitle"></h2><button class="round" id="toggle" aria-label="Zoom in"></button><button class="round close" data-icon="close" aria-label="Close preview"></button></div><div id="viewer"><img id="large" alt=""></div></dialog>
 <dialog id="order" aria-labelledby="orderTitle"><div class="bar"><h2 id="orderTitle">Your chosen design</h2><button class="round close" data-icon="close" aria-label="Close"></button></div><div class="orderBody">
 <div class="row"><span id="selection"></span></div>
@@ -290,7 +492,7 @@ if(active.length===1)for(const id of ['prev','next','left','right','dots'])$(id)
 $('prev').onclick=$('left').onclick=()=>step(-1);
 $('next').onclick=$('right').onclick=()=>step(1);
 document.addEventListener('keydown',e=>{
- if(document.querySelector('dialog[open]'))return;
+ if(!active.length||document.querySelector('dialog[open]')||!$('feature').contains(document.activeElement))return;
  if(e.key==='ArrowRight')step(1);
  if(e.key==='ArrowLeft')step(-1);
 });
@@ -305,23 +507,54 @@ $('stage').addEventListener('touchend',e=>{
  step(dx<0?1:-1);
  }
 },{passive:false});
-function browse(onlySaved){
- $('listTitle').textContent=onlySaved?'Saved designs':'All designs';
- $('grid').replaceChildren();
- NAMES.forEach((name,j)=>{
- if(!active.includes(j)||(onlySaved&&!saved.has(j)))return;
+const matches=(j,filter)=>filter==='all'||(filter==='photo'?j>=5:j<5);
+function tile(j,onPick){
  const b=document.createElement('button');
+ b.type='button';
  b.className='tile';
  b.style.setProperty('--bg',colors[j]);
- b.innerHTML='<div><img alt=""></div>'+name+'<small>'+type(j)+'</small>';
+ b.innerHTML='<div class="paperWell"><img alt="" loading="lazy" decoding="async"></div><span class="tileLabel"><span><b class="tileName"></b><small></small></span>'+icon('arrow')+'</span>';
  b.querySelector('img').src=source(j);
- b.onclick=()=>{$('browser').close();show(j)};
- $('grid').append(b);
- });
- $('empty').hidden=!!$('grid').childElementCount;
+ b.querySelector('b').textContent=NAMES[j];
+ b.querySelector('small').textContent=type(j);
+ b.setAttribute('aria-label','Preview '+NAMES[j]+' · '+type(j));
+ b.onclick=onPick;
+ return b;
+}
+function pick(j){
+ if($('browser').open)$('browser').close();
+ show(j);
+ $('feature').scrollIntoView({block:'nearest'});
+ $('current').focus({preventScroll:true});
+}
+function setFilter(container,filter){
+ [...container.querySelectorAll('button')].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
+}
+function renderCatalogue(filter){
+ const shown=active.filter(j=>matches(j,filter));
+ setFilter($('catalogueFilters'),filter);
+ $('catalogue').replaceChildren(...shown.map(j=>tile(j,()=>pick(j))));
+ $('galleryCount').textContent=shown.length+' '+(shown.length===1?'design':'designs');
+ $('emptyCatalogue').hidden=shown.length>0;
+}
+let savedOnly=false;
+function drawBrowser(filter){
+ const shown=active.filter(j=>matches(j,filter)&&(!savedOnly||saved.has(j)));
+ setFilter($('listFilters'),filter);
+ $('grid').replaceChildren(...shown.map(j=>tile(j,()=>pick(j))));
+ $('empty').hidden=shown.length>0;
+ $('emptyTitle').textContent=savedOnly&&filter==='all'?'No saved designs yet':'No matching designs';
+ $('emptyHelp').textContent=savedOnly&&filter==='all'?'Tap the heart on a CV to keep it here on this device.':'Choose another photo filter or return to the gallery.';
+}
+function browse(onlySaved){
+ savedOnly=onlySaved;
+ $('listTitle').textContent=onlySaved?'Saved designs':'All designs';
+ drawBrowser('all');
  $('browser').showModal();
  $('browser').scrollTop=0;
 }
+$('catalogueFilters').onclick=e=>{const b=e.target.closest('[data-filter]');if(b)renderCatalogue(b.dataset.filter)};
+$('listFilters').onclick=e=>{const b=e.target.closest('[data-filter]');if(b)drawBrowser(b.dataset.filter)};
 $('saved').onclick=()=>browse(true);
 $('all').onclick=()=>browse(false);
 function zoom(big,x=.5,y=0){
@@ -397,7 +630,10 @@ $('send').onclick=async()=>{
  catch{msg.select();if(!document.execCommand('copy')){$('instructions').textContent='Select and copy the message below.';return}}
  $('send').textContent='Enquiry copied ✓';
 };
-show(active[0]);
+$('designDirectory').hidden=true;
+renderCatalogue('all');
+if(active.length)show(active[0]);
+else $('feature').hidden=true;
 </script>
 </body>
 </html>

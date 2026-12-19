@@ -14,6 +14,11 @@ let draftId=draftKey()
 const orderId=Number(new URLSearchParams(location.search).get('order'))
 let cvRev,dirty=false,revision=0,saving=false,queued=false,stopped=false,autoTimer
 let cv=blank(),pending,zoomed=false,timer
+function announceSave(message,state='idle'){
+  const status=$('status')
+  status.textContent=message
+  status.dataset.state=state
+}
 async function api(action,data={}){
   const response=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-NeatCV':'studio'},body:JSON.stringify(data)})
   if(!response.ok)throw Object.assign(Error(await response.text()),{status:response.status})
@@ -33,18 +38,18 @@ function store(){
     revision++
     dirty=true
     if(stopped)return
-    $('status').textContent='Saving soon… · #'+orderId
+    announceSave('Unsaved changes · #'+orderId,'pending')
     clearTimeout(autoTimer)
     autoTimer=setTimeout(()=>persist(true),2500)
     return
   }
-  try{localStorage.setItem(key,JSON.stringify({...cv,draftId}));$('status').textContent='Saved on this device'}
-  catch{$('status').textContent='Autosave failed • Save a file'}
+  try{localStorage.setItem(key,JSON.stringify({...cv,draftId}));announceSave('Saved on this device','saved')}
+  catch{announceSave('Autosave failed · Save a file','warning')}
 }
 function scale(){
   const w=$('surface').clientWidth
   if(!w)return
-  const ratio=zoomed?1:Math.min(1,(w-30)/794,Math.max(.48,($('surface').clientHeight-22)/1123))
+  const ratio=zoomed?1:Math.min(1,(w-32)/794,Math.max(.42,($('surface').clientHeight-38)/1123))
   frame.style.transform='scale('+ratio+')'
   $('sheet').style.width=794*ratio+'px'
   $('sheet').style.height=frame.offsetHeight*ratio+'px'
@@ -83,6 +88,8 @@ $('view').onclick=()=>tab(true)
 $('zoom').onclick=()=>{
   zoomed=!zoomed
   $('zoom').textContent=zoomed?'Fit page':'Zoom in'
+  $('zoom').setAttribute('aria-pressed',zoomed)
+  $('surface').scrollTo({top:0,left:0})
   scale()
 }
 function style(){
@@ -113,7 +120,9 @@ function sections(open=-1){
     text.value=item.text
     function label(){
       block.querySelector('span').textContent=item.title||'Untitled'
-      block.querySelector('small').textContent=item.text.trim()?'Added':'Empty'
+      const filled=Boolean(item.text.trim())
+      block.dataset.filled=filled
+      block.querySelector('small').textContent=filled?'Included':'Empty'
     }
     label()
     title.oninput=text.oninput=()=>{
@@ -310,22 +319,22 @@ async function persist(auto){
   if(saving){queued=true;return}
   saving=true
   const before=revision
-  $('status').textContent='Saving… · #'+orderId
+  announceSave('Saving… · #'+orderId,'pending')
   try{
     const result=await api('save-cv',{id:orderId,cvRev,cv,auto})
     cvRev=result.cvRev
     stopped=false
     if(before===revision){
       dirty=false
-      $('status').textContent=(auto?'All changes saved':'Saved to order')+' · #'+orderId+' · '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
+      announceSave((auto?'All changes saved':'Saved to order')+' · #'+orderId+' · '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),'saved')
     }
   }catch(err){
     if([403,409].includes(err.status)){
       stopped=true
-      $('status').textContent='Autosave paused · #'+orderId
+      announceSave('Autosave paused · #'+orderId,'warning')
       alert(err.status===409?'This CV was changed in another window or by a colleague. Your edits are still here. Use Files → Save editable file, then reload the page.':err.message)
     }else{
-      $('status').textContent='Offline · retrying… · #'+orderId
+      announceSave('Offline · retrying… · #'+orderId,'warning')
       if(auto)autoTimer=setTimeout(()=>persist(true),10000)
       else alert(err.message)
     }
@@ -368,13 +377,13 @@ if(orderId){
     if(job.order.expires){
       $('mode').add(new Option('Use the customer’s uploaded CV','order'),0)
       $('mode').value='order'
-      $('extract').textContent='Import attached CV'
+      $('extractLabel').textContent='Import attached CV'
     }
     cv=job.cv||{...blank(),name:job.order.name}
     cv.design=job.order.design
     $('jobbar').hidden=false
     $('back').href=job.user==='admin'?'/admin':'/jobs'
-    $('status').textContent='Order #'+orderId
+    announceSave('Order #'+orderId)
     $('reset').hidden=true
     $('sync').onclick=async()=>{
       $('sync').disabled=true
@@ -390,9 +399,9 @@ if(orderId){
   if(saved){
     cv=await api('check',JSON.parse(saved))
     draftId=cv.draftId||draftKey()
-    $('status').textContent='Restored on this device'
+    announceSave('Restored on this device','saved')
   }
-}catch{$('status').textContent='Could not restore draft'}
+}catch{announceSave('Could not restore draft','warning')}
 fill()
 
 $('extract').onclick=async()=>{
