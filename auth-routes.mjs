@@ -13,6 +13,7 @@ const messages={
 const escape=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const b64url=buf=>Buffer.from(buf).toString('base64url')
 export function safeNext(next,user){
+  if(typeof next==='string'&&/^\/oauth\/authorize\?/.test(next))return next
   const path=typeof next==='string'&&/^\/(admin|jobs|create)(?:[/?#]|$)/.test(next)?next:''
   if(user==='admin')return path||'/admin'
   // The legacy shared staff login only has the studio, not orders.

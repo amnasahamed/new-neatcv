@@ -3,6 +3,8 @@ import http from 'node:http'
 import {readFileSync} from 'node:fs'
 import {sourceFor,handle,identify,settings,local,core} from './orders.mjs'
 import {authRoute} from './auth-routes.mjs'
+import {oauthRoute} from './oauth-routes.mjs'
+import {submit} from './drafts.mjs'
 import {galleryPage,robots,sitemap,favicon} from './seo.mjs'
 import {privacyPage,termsPage} from './legal.mjs'
 import {chromium} from 'playwright-core'
@@ -44,6 +46,22 @@ http.createServer(async(req,res)=>{
   if(path==='/favicon.svg')return send(200,favicon,'image/svg+xml')
   if(path==='/og-image.jpg')return send(200,ogImage,'image/jpeg')
   res.setHeader('X-Robots-Tag','noindex, nofollow')
+  if(path==='/mcp'||path.startsWith('/oauth/')||path.startsWith('/.well-known/')){
+    const chunks=[]
+    let size=0
+    for await(const chunk of req){size+=chunk.length;if(size>2200000)return send(413,'Too large');chunks.push(chunk)}
+    const url=new URL(req.url,origin)
+    const request=new Request(url,{method:req.method,headers:Object.entries(req.headers).flatMap(([k,v])=>[v].flat().map(x=>[k,x])),
+      body:['GET','HEAD','OPTIONS'].includes(req.method)?undefined:Buffer.concat(chunks)})
+    const call=(user)=>(p,d)=>{try{return handle(p,d||{},user,req,(status,body)=>({status,body:String(body??'')}))}catch{return {status:400,body:'Check the details and try again.'}}}
+    const response=await oauthRoute(core,request,{
+      sessionUser:r=>identify({headers:{cookie:r.headers.get('cookie')}}),
+      basicUser:r=>identify({headers:{authorization:r.headers.get('authorization')},socket:req.socket},true),
+      mcpContext:user=>({call:call(user),submitDraft:submit})})
+    if(!response)return send(404,'Not found')
+    res.writeHead(response.status,Object.fromEntries(response.headers))
+    return res.end(Buffer.from(await response.arrayBuffer()))
+  }
   if(path==='/login'||path.startsWith('/auth/')){
     const url=new URL(req.url,'http://'+(req.headers.host||'127.0.0.1'))
     const text=async()=>{let body='';for await(const chunk of req){body+=chunk;if(body.length>8192)break}return body}

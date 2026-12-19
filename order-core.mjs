@@ -19,6 +19,9 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS login_failures(id INTEGER PRIMARY KEY, ip TEXT, login TEXT, at INTEGER);
  CREATE TABLE IF NOT EXISTS admin_emails(email TEXT PRIMARY KEY);
  CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
+ CREATE TABLE IF NOT EXISTS oauth_clients(id TEXT PRIMARY KEY, name TEXT, redirects TEXT, created INTEGER, used INTEGER);
+ CREATE TABLE IF NOT EXISTS oauth_codes(code TEXT PRIMARY KEY, client TEXT, redirect TEXT, challenge TEXT, resource TEXT, login TEXT, expires INTEGER);
+ CREATE TABLE IF NOT EXISTS oauth_tokens(token TEXT PRIMARY KEY, kind TEXT, client TEXT, login TEXT, resource TEXT, expires INTEGER);
 `)
 // Owner Google accounts that sign in as admin. Added once; admins can change the list later in Settings.
 const DEFAULT_ADMIN_EMAILS=['amnasahmd@gmail.com','muhsinaov0@gmail.com']
@@ -31,7 +34,10 @@ if(!db.prepare("SELECT value FROM meta WHERE key='admin_emails_seeded'").get()){
   const fingerprint=createHash('sha256').update('neatcv-admin:'+(ADMIN_PASSWORD||'')).digest('hex')
   const stored=db.prepare("SELECT value FROM meta WHERE key='admin_password'").get()
   if(stored?.value!==fingerprint){
-    if(stored)db.prepare("DELETE FROM sessions WHERE login='admin'").run()
+    if(stored){
+      db.prepare("DELETE FROM sessions WHERE login='admin'").run()
+      db.prepare("DELETE FROM oauth_tokens WHERE login='admin'").run()
+    }
     db.prepare("INSERT OR REPLACE INTO meta VALUES('admin_password',?)").run(fingerprint)
   }
 }
@@ -43,6 +49,9 @@ const purge=()=>transaction(()=>{
   db.prepare('DELETE FROM uploads WHERE expires<=?').run(now)
   db.prepare('DELETE FROM photos WHERE hash NOT IN (SELECT photo FROM snapshots WHERE photo IS NOT NULL)').run()
   db.prepare('DELETE FROM sessions WHERE expires<=?').run(now)
+  db.prepare('DELETE FROM oauth_codes WHERE expires<=?').run(now)
+  db.prepare('DELETE FROM oauth_tokens WHERE expires<=?').run(now)
+  db.prepare('DELETE FROM oauth_clients WHERE coalesce(used,created)<? AND id NOT IN (SELECT client FROM oauth_tokens)').run(now-30*86400000)
   db.prepare('DELETE FROM login_failures WHERE at<=?').run(now-4*FAIL_WINDOW)
 })
 purge()
@@ -99,6 +108,57 @@ function googleUser(email){
 }
 // Pages use the session cookie only. HTTP Basic is accepted for /api/ calls (for example the MCP tool),
 // so a browser that cached old popup credentials cannot bypass Sign out or the sign-in page.
+// OAuth 2.1 for the remote MCP connector: dynamic client registration, PKCE codes, rotating refresh tokens.
+const tokenHash=t=>hash('oauth:'+t).toString('hex')
+const oauth={
+  clientCount:()=>db.prepare('SELECT COUNT(*) n FROM oauth_clients').get().n,
+  register(name,redirects){
+    const id='ncv_'+randomBytes(16).toString('hex'),now=Date.now()
+    db.prepare('INSERT INTO oauth_clients VALUES(?,?,?,?,NULL)').run(id,name,JSON.stringify(redirects),now)
+    return {id,created:now}
+  },
+  client(id){
+    const row=db.prepare('SELECT id,name,redirects FROM oauth_clients WHERE id=?').get(String(id||''))
+    return row&&{id:row.id,name:row.name,redirects:JSON.parse(row.redirects)}
+  },
+  issueCode({client,redirect,challenge,resource,login}){
+    const code=randomBytes(32).toString('base64url')
+    db.prepare('INSERT INTO oauth_codes VALUES(?,?,?,?,?,?,?)').run(tokenHash(code),client,redirect,challenge,resource,login,Date.now()+600000)
+    return code
+  },
+  takeCode(code){
+    return transaction(()=>{
+      const key=tokenHash(String(code||''))
+      const row=db.prepare('SELECT * FROM oauth_codes WHERE code=? AND expires>?').get(key,Date.now())
+      db.prepare('DELETE FROM oauth_codes WHERE code=?').run(key)
+      return row
+    })
+  },
+  issueTokens(client,login,resource){
+    const access=randomBytes(32).toString('base64url'),refresh=randomBytes(32).toString('base64url'),now=Date.now()
+    db.prepare('INSERT INTO oauth_tokens VALUES(?,?,?,?,?,?)').run(tokenHash(access),'access',client,login,resource,now+3600000)
+    db.prepare('INSERT INTO oauth_tokens VALUES(?,?,?,?,?,?)').run(tokenHash(refresh),'refresh',client,login,resource,now+30*86400000)
+    db.prepare('UPDATE oauth_clients SET used=? WHERE id=?').run(now,client)
+    return {access_token:access,token_type:'Bearer',expires_in:3600,refresh_token:refresh,scope:'neatcv'}
+  },
+  refresh(token,client){
+    return transaction(()=>{
+      const key=tokenHash(String(token||''))
+      const row=db.prepare("SELECT * FROM oauth_tokens WHERE token=? AND kind='refresh' AND expires>?").get(key,Date.now())
+      if(!row||row.client!==client||!active(row.login))return
+      db.prepare('DELETE FROM oauth_tokens WHERE token=?').run(key)
+      return oauth.issueTokens(client,row.login,row.resource)
+    })
+  },
+  user(token,resource){
+    const row=db.prepare("SELECT login,resource FROM oauth_tokens WHERE token=? AND kind='access' AND expires>?").get(tokenHash(String(token||'')),Date.now())
+    if(row&&row.resource===resource&&active(row.login)){
+      if(row.login!=='admin'&&row.login!=='staff')seen(row.login)
+      return row.login
+    }
+  },
+  revoke(token){db.prepare('DELETE FROM oauth_tokens WHERE token=?').run(tokenHash(String(token||'')))}
+}
 function identify(req,allowBasic=false){
   if(local)return 'admin'
   const session=cookie(req,'neatcv_session')
@@ -275,7 +335,10 @@ function handle(path,data,user,req,send){
       db.prepare('INSERT INTO team_profile(login,email) VALUES(?,?) ON CONFLICT(login) DO UPDATE SET email=excluded.email').run(login,email||null)
       return true
     }
-    if(['toggle','reset','delete'].includes(data.action)&&found)db.prepare('DELETE FROM sessions WHERE login=?').run(login)
+    if(['toggle','reset','delete'].includes(data.action)&&found){
+      db.prepare('DELETE FROM sessions WHERE login=?').run(login)
+      db.prepare('DELETE FROM oauth_tokens WHERE login=?').run(login)
+    }
     if(data.action==='toggle'&&found){
       db.prepare('UPDATE team SET active=1-active WHERE login=?').run(login)
       return json({})
@@ -415,5 +478,5 @@ function usageReport(){
   }
 }
 
-return {identify,local,sourceFor,settings,handle,purge,usageKey,recordUsage,usageReport,backup,signIn,createSession,endSession,cookie,googleUser}
+return {identify,local,sourceFor,settings,handle,purge,usageKey,recordUsage,usageReport,backup,signIn,createSession,endSession,cookie,googleUser,oauth}
 }

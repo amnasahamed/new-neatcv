@@ -56,7 +56,16 @@ Cloudflare keeps 30 days of point-in-time history for the studio's data. In **Ad
 
 For a copy outside Cloudflare, select **Download backup** regularly and keep the file in private storage. It contains orders, CVs, team accounts (password hashes only), settings and AI usage. It does not contain customer uploads, CV version history or the AI key. **Restore from backup…** replaces all current data with a backup file and downloads a copy of the current data first.
 
-## Optional MCP connection
+## Connect Claude or another AI assistant (MCP connector)
+
+The studio has a remote MCP connector at `https://<your-worker-host>/mcp`. Each person signs in with their own studio account, using a password or Google, and the assistant can see and do only what that account can.
+
+- **Claude (claude.ai, desktop and mobile):** Settings → Connectors → **Add custom connector**. Enter the name NeatCV and the URL `https://<your-worker-host>/mcp`, then select **Connect**. Sign in to NeatCV and select **Allow**. On Team and Enterprise plans an owner adds the connector first, under organisation settings.
+- **Claude Code:** run `claude mcp add --transport http neatcv https://<your-worker-host>/mcp`, then `/mcp` in Claude Code to sign in.
+- **Tools:** `list_designs`, `list_orders`, `get_order`, `save_order_cv`, `update_order` and `prepare_cv` for everyone; admins also get `list_team` and `create_order`. Staff see only their assigned orders and can change only status and notes. CV saves keep the portrait and layout, and every save stays in the editor's History.
+- **Access:** sign-in tokens last one hour and renew automatically for up to 30 days. Disabling, resetting or deleting an account, or changing ADMIN_PASSWORD for admins, disconnects that person's assistant. Using the connector sends customer details to the assistant's provider; the privacy policy says so.
+
+## Local MCP tool (optional)
 
 The stdio MCP tool still runs on the staff computer. In the MCP client’s private environment set NEATCV_URL to the deployed HTTPS origin and NEATCV_AUTH to a dedicated staff account in the format username:password. Keep credentials out of source control. The prepare_cv tool then creates a private review code through /api/submit. Use that code in /create → MCP import. Without NEATCV_URL the tool uses the original local inbox.
 

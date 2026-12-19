@@ -6,6 +6,7 @@ import {z} from 'zod'
 import {createAI} from '../ai-core.mjs'
 import {createOrders} from '../order-core.mjs'
 import {authRoute} from '../auth-routes.mjs'
+import {oauthRoute} from '../oauth-routes.mjs'
 import {galleryPage,robots,sitemap,favicon} from '../seo.mjs'
 import {privacyPage,termsPage} from '../legal.mjs'
 import loginPage from '../studio/login.html?raw'
@@ -113,9 +114,25 @@ export class Studio extends DurableObject {
     await this.ctx.storage.setAlarm(Date.now()+3600000)
   }
   gallerySettings(){return this.orders.settings()}
+  submitDraft(data){
+    const body=JSON.stringify({...blank(),...z.object(fields).parse(data)})
+    const code=randomBytes(8).toString('hex')
+    this.sql.exec('INSERT INTO inbox VALUES(?,?,?)',code,Date.now()+86400000,body)
+    return code
+  }
+  callAPI(path,data,user,client){
+    try{return this.orders.handle(path,data||{},user,client,(status,body)=>({status,body:String(body??'')}))}
+    catch{return {status:400,body:'Check the details and try again.'}}
+  }
   async fetch(req){
     const path=new URL(req.url).pathname.replace(/\/$/,'')||'/'
     const client={headers:{authorization:req.headers.get('Authorization'),cookie:req.headers.get('Cookie')},socket:{remoteAddress:req.headers.get('CF-Connecting-IP')||'local'}}
+    const connector=await oauthRoute(this.orders,req,{
+      sessionUser:r=>this.orders.identify({headers:{cookie:r.headers.get('Cookie')}}),
+      basicUser:r=>this.orders.identify({headers:{authorization:r.headers.get('Authorization')},socket:client.socket},true),
+      mcpContext:user=>({call:(p,d)=>this.callAPI(p,d,user,client),submitDraft:async d=>this.submitDraft(d)})
+    })
+    if(connector)return connector
     if(path==='/login'||path.startsWith('/auth/')){
       const url=new URL(req.url)
       const result=await authRoute(this.orders,{...client,method:req.method,url,ip:client.socket.remoteAddress,secure:url.protocol==='https:',text:()=>req.text()},this.env,loginPage)
@@ -135,12 +152,7 @@ export class Studio extends DurableObject {
     if(req.method!=='POST'||req.headers.get('Content-Type')!=='application/json'||req.headers.get('X-NeatCV')!=='studio')return send(403,'Invalid request')
     try{
       const data=await readJSON(req,path==='/api/restore'?60000000:['/api/request','/api/extract'].includes(path)?7100000:2200000)
-      if(path==='/api/submit'){
-        const body=JSON.stringify({...blank(),...z.object(fields).parse(data)})
-        const code=randomBytes(8).toString('hex')
-        this.sql.exec('INSERT INTO inbox VALUES(?,?,?)',code,Date.now()+86400000,body)
-        return json({code})
-      }
+      if(path==='/api/submit')return json({code:this.submitDraft(data)})
       if(path==='/api/import'){
         const row=this.sql.exec('SELECT body FROM inbox WHERE code=? AND expires>?',data.code,Date.now()).toArray()[0]
         return row?send(200,row.body,'application/json'):send(400,'Invalid or expired review code.')
