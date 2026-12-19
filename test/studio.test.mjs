@@ -103,6 +103,12 @@ test('staff, MCP, mobile review, private drafts and PDF', {timeout:90000},async 
  const pdf=p.waitForEvent('download')
  await p.click('#export')
  assert.match((await pdf).suggestedFilename(),/Cobalt.pdf/)
+ await p.route('**/api/pdf',route=>route.fulfill({status:503,body:'Browser service unavailable'}))
+ await p.click('#export')
+ await p.waitForSelector('#pdfFallback[open]')
+ assert.equal(await p.getByRole('button',{name:'Open print dialog'}).isVisible(),true)
+ await p.locator('#pdfFallback .close').click()
+ await p.unroute('**/api/pdf')
  const response=await p.request.post(url+'/api/pdf',{headers:{'x-neatcv':'studio'},data:{...blank(),name:'Test',sections:[{title:'Long',text:'Line\n'.repeat(120)}]}})
  assert.equal(response.status(),422)
  const dense={...blank(),name:'Sample Candidate',role:'Junior Analyst',sections:[{title:'Relevant experience',text:Array.from({length:43},(_,i)=>'- Item '+(i+1)+' with a short transferable skill.').join('\n')}]}

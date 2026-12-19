@@ -345,15 +345,15 @@ function ready(){
   if(designs.indexOf(cv.design)>=5&&!cv.portal&&!cv.photo)return confirm('No portrait added. Continue without a photo?')
   return true
 }
-$('print').onclick=()=>{
-  $('menu').close()
-  if(!ready())return
-  tab(true)
+function printCV(){
   frame.addEventListener('load',()=>{
     if(latestFit.overflow){$('settings').showModal();return}
     frame.contentWindow.print()
   },{once:true})
+  tab(true)
 }
+$('print').onclick=()=>{$('menu').close();if(ready())printCV()}
+$('fallbackPrint').onclick=()=>{$('pdfFallback').close();printCV()}
 $('export').onclick=async()=>{
   if(!ready())return
   const button=$('export')
@@ -361,7 +361,10 @@ $('export').onclick=async()=>{
   button.disabled=true
   button.textContent='Preparing…'
   try{download(await api('pdf',cv),'pdf')}
-  catch(err){alert(err.message)}
+  catch(err){
+    if(err.status===503||err.status===429)$('pdfFallback').showModal()
+    else alert(err.message)
+  }
   finally{button.disabled=false;button.innerHTML=original}
 }
 // Order autosave: one request at a time, the latest edits are sent when it finishes.

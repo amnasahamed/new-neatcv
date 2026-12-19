@@ -11,7 +11,8 @@ import {galleryPage,robots,sitemap,favicon} from '../seo.mjs'
 import {privacyPage,termsPage} from '../legal.mjs'
 import loginPage from '../studio/login.html?raw'
 import {fields,documentSchema} from '../schema.mjs'
-import {blank,render,paginate} from '../studio/render.js'
+import {blank} from '../studio/render.js'
+import {browserPdf} from './pdf.mjs'
 import template from '../Templates/Editor/01-Cobalt.html?raw'
 import editor from '../studio/index.html?raw'
 import admin from '../studio/admin.html?raw'
@@ -83,18 +84,6 @@ async function readJSON(req,limit){
     chunks.push(value)
   }
   return JSON.parse(Buffer.concat(chunks).toString())
-}
-async function pdf(cv,binding){
-  let browser
-  try{
-    browser=await puppeteer.launch(binding)
-    const page=await browser.newPage()
-    await page.setContent(render(cv,css))
-    if(await page.evaluate(overflow))return send(422,'Content exceeds A4. Reduce spacing or shorten the text.')
-    const bytes=await page.pdf({format:'A4',preferCSSPageSize:true,printBackground:true})
-    return send(200,bytes,'application/pdf')
-  }catch{return send(503,'Browser service unavailable. Use Files → Print CV instead.')}
-  finally{await browser?.close().catch(()=>{})}
 }
 export class Studio extends DurableObject {
   constructor(ctx,env){
@@ -170,7 +159,7 @@ export class Studio extends DurableObject {
         return json({undo})
       }
       if(path==='/api/check')return json(documentSchema.parse(data))
-      if(path==='/api/pdf')return await pdf(documentSchema.parse(data),this.env.BROWSER)
+      if(path==='/api/pdf')return await browserPdf(documentSchema.parse(data),{binding:this.env.BROWSER,css,launch:binding=>puppeteer.launch(binding),send})
       if(path==='/api/extract'&&data.orderSource){
         const source=this.orders.sourceFor(data.orderSource,user)
         if(!source)return send(404,'Original CV unavailable or expired.')

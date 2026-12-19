@@ -56,6 +56,11 @@
  <p>Standalone drafts stay in this tab only. Save an editable file before closing or switching candidates. To keep work available to your team, edit from an assigned order.</p>
 </dialog>
 <input type="file" accept=".json" id="file" hidden>
+<dialog id="pdfFallback" aria-labelledby="pdfFallbackTitle">
+ <div class="row between"><h2 id="pdfFallbackTitle">Save your CV as a PDF</h2><button class="close" aria-label="Close">×</button></div>
+ <p>Direct download is temporarily unavailable. Open your browser’s print dialog and choose <strong>Save as PDF</strong>. Use A4 and turn off browser headers and footers.</p>
+ <button id="fallbackPrint" class="primary">Open print dialog</button>
+</dialog>
 <dialog id="history"><div class="row between"><h2>Version history</h2><button class="close" aria-label="Close">×</button></div>
  <p id="versionNote"></p><div id="versionList"></div>
 </dialog>
