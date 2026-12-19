@@ -57,7 +57,7 @@ function credentials(sql,key){
     save(config){
       const iv=randomBytes(12)
       const cipher=createCipheriv('aes-256-gcm',key,iv)
-      const body=Buffer.concat([cipher.update(JSON.stringify(config)),cipher.final()])
+      const body=Buffer.concat([cipher.update(Buffer.from(JSON.stringify(config),'utf8')),cipher.final()])
       sql.exec('INSERT OR REPLACE INTO secrets VALUES(1,?)',Buffer.concat([iv,cipher.getAuthTag(),body]).toString('base64'))
     },
     read(){
