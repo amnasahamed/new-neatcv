@@ -5,7 +5,7 @@ export const fields={
   name:z.string().max(160),
   role:z.string().max(240),
   contact:z.string().max(600),
-  sections:z.array(z.object({title:z.string().max(100),text:z.string().max(12000)})).min(1).max(30)
+  sections:z.array(z.object({title:z.string().max(100),text:z.string().max(12000),columns:z.union([z.literal(1),z.literal(2),z.literal(3)]).optional()})).min(1).max(30)
 }
 export const documentSchema=z.object({...fields,draftId:z.string().uuid().optional(),
   photo:z.string().max(1500000).regex(/^(?:data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*)?$/),

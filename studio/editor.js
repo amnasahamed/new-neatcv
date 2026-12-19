@@ -163,15 +163,23 @@ function sections(open=-1){
   cv.sections.forEach((item,i)=>{
     const block=document.createElement('details')
     block.open=i===open
-    block.innerHTML='<summary><small></small><span></span></summary><div><input aria-label="Section title" placeholder="Section title" maxlength="100"><div class="row formats"><button>Heading</button><button>Dates</button><button>• Bullet</button></div><textarea aria-label="Section content" maxlength="12000" placeholder="Add details here…"></textarea><div class="row"><button aria-label="Move up">↑</button><button aria-label="Move down">↓</button><button>Remove</button></div></div>'
+    block.innerHTML='<summary><small></small><span></span></summary><div><input aria-label="Section title" placeholder="Section title" maxlength="100"><label class="section-layout">Columns<select aria-label="Section columns"><option value="1">1 column</option><option value="2">2 columns</option><option value="3">3 columns</option></select></label><div class="row formats"><button>Heading</button><button>Dates</button><button>• Bullet</button></div><textarea aria-label="Section content" maxlength="12000" placeholder="Add details here…"></textarea><div class="row"><button aria-label="Move up">↑</button><button aria-label="Move down">↓</button><button>Remove</button></div></div>'
     const title=block.querySelector('input'),text=block.querySelector('textarea')
+    const columns=block.querySelector('select')
     title.value=item.title
     text.value=item.text
+    columns.value=item.columns??1
+    columns.onchange=()=>{
+      if(columns.value==='1')delete item.columns
+      else item.columns=Number(columns.value)
+      label()
+      change()
+    }
     function label(){
       block.querySelector('span').textContent=item.title||'Untitled'
       const filled=Boolean(item.text.trim())
       block.dataset.filled=filled
-      block.querySelector('small').textContent=filled?'Included':'Empty'
+      block.querySelector('small').textContent=(item.columns>1?item.columns+' col · ':'')+(filled?'Included':'Empty')
     }
     label()
     title.oninput=text.oninput=()=>{
@@ -542,6 +550,7 @@ function verify(data){
   $('verify').showModal()
   $('verify').scrollTop=0
 }
+const sectionText=()=>cv.sections.map(({title,text})=>({title,text}))
 function reviewSectionEdits(data,snapshot){
   const list=$('sectionChanges'),form=$('sectionEdits'),apply=$('applySectionEdits')
   list.replaceChildren()
@@ -582,7 +591,7 @@ function reviewSectionEdits(data,snapshot){
   form.onsubmit=e=>{
     e.preventDefault()
     if(apply.disabled)return
-    if(snapshot.draftId!==draftId||JSON.stringify(snapshot.sections)!==JSON.stringify(cv.sections)){
+    if(snapshot.draftId!==draftId||JSON.stringify(snapshot.sections)!==JSON.stringify(sectionText())){
       $('sectionConflict').textContent='The CV changed after these suggestions were generated. Close this review and run the request again.'
       return
     }
@@ -614,7 +623,7 @@ $('sourceForm').onsubmit=async e=>{
       const request=$('changeRequest').value.trim()
       if(!target&&!description&&!request)throw Error('Describe the requested change or add a target role.')
       if(!cv.sections.some(s=>s.text.trim()))throw Error('First add details to the CV.')
-      const snapshot={draftId,sections:cv.sections.map(s=>({title:s.title,text:s.text}))}
+      const snapshot={draftId,sections:sectionText()}
       const result=await api('extract',{action:'propose-section-edits',...snapshot,orderId,target,description,request,consent:$('consent').checked,provider:aiProvider})
       if($('sourceDialog').open)reviewSectionEdits(result,snapshot)
       return

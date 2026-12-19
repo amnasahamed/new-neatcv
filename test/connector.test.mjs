@@ -111,7 +111,7 @@ test('remote MCP connector: OAuth discovery, registration, consent, tokens and t
 
  // Save a CV through the connector; the portrait and page limit set in the editor are kept.
  const photo='data:image/jpeg;base64,'+Buffer.from('portrait').toString('base64')
- await api('save-cv',admin,{id,cvRev:0,cv:{...blank(),design:'Mint',name:'Asha Nair',photo,pageLimit:2,sections:[{title:'Skills',text:'Excel'}]}})
+ await api('save-cv',admin,{id,cvRev:0,cv:{...blank(),design:'Mint',name:'Asha Nair',photo,pageLimit:2,sections:[{title:'Skills',text:'Excel',columns:2}]}})
  const order=await call(ac,'get_order',{id})
  assert.equal(order.data.cv.hasPhoto,true)
  assert.equal(order.data.cv.pageLimit,2)
@@ -124,6 +124,7 @@ test('remote MCP connector: OAuth discovery, registration, consent, tokens and t
  assert.equal(job.cv.role,'Data Analyst')
  assert.equal(job.cv.photo,photo)
  assert.equal(job.cv.pageLimit,2)
+ assert.equal(job.cv.sections[0].columns,2)
  assert.equal((await api('cv-versions',admin,{id})).versions.length,2)
  assert.equal((await call(ac,'update_order',{id,status:'Review',notes:'Check dates'})).data.status,'Review')
  assert.equal((await api('job',admin,{id})).order.notes,'Check dates')

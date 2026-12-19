@@ -107,7 +107,15 @@ export function buildServer({call,user,submitDraft,origin}){
       const order=job.data.order
       if(cvRevision!==(order.cvRev||0))return fail('The CV changed since it was read (now revision '+(order.cvRev||0)+'). Read it again, then retry.')
       const current=job.data.cv||{photo:'',portal:false,spacing:5,size:10.5}
-      const cv={design:design||current.design||order.design,name,role,contact,sections,photo:current.photo||'',portal:!!current.portal,
+      const normalize=section=>section.title.trim().toLowerCase()
+      const revised=sections.map((section,i)=>{
+        if(section.columns!==undefined)return section
+        const same=current.sections?.[i]
+        const matches=current.sections?.filter(s=>normalize(s)===normalize(section))||[]
+        const previous=same&&normalize(same)===normalize(section)?same:matches.length===1?matches[0]:null
+        return previous?.columns?{...section,columns:previous.columns}:section
+      })
+      const cv={design:design||current.design||order.design,name,role,contact,sections:revised,photo:current.photo||'',portal:!!current.portal,
         spacing:current.spacing??5,size:current.size??10.5,compactMode:current.compactMode??'manual',pageLimit:current.pageLimit??1,...(current.draftId?{draftId:current.draftId}:{})}
       const r=await api('/api/save-cv',{id,cvRev:cvRevision,cv})
       if(!r.ok)return fail(r.message)
