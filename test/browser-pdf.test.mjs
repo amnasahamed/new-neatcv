@@ -106,3 +106,45 @@ test('Auto compacts only to fit a better page count, while Off and Manual stay p
     assert.equal(helped,true)
   }finally{await browser.close()}
 })
+
+test('document sections can mix column counts and keep them across A4 pages',{timeout:60000},async()=>{
+  const {render,paginate}=await import('../studio/render.js')
+  const {documentSchema}=await import('../schema.mjs')
+  const sections=[
+    {title:'Skills',columns:3,text:Array.from({length:9},(_,i)=>'- Skill token '+(i+1)).join('\n')},
+    {title:'Experience',columns:2,text:Array.from({length:125},(_,i)=>'- ExperienceToken'+(i+1)+' with a detailed but fictional outcome').join('\n')},
+    {title:'Education',text:'BSc Statistics'}
+  ]
+  const sample={...cv,compactMode:'off',pageLimit:0,sections}
+  assert.equal(documentSchema.parse(sample).sections[0].columns,3)
+  assert.equal(documentSchema.safeParse({...sample,sections:[{...sections[0],columns:4}]}).success,false)
+  const browser=await chromium.launch({channel:'chrome'})
+  try{
+    const page=await browser.newPage()
+    await page.setContent(render(sample,css))
+    const fit=await page.evaluate(paginate)
+    assert.equal(fit.overflow,false)
+    assert.ok(fit.pages>=2)
+    const evidence=await page.evaluate(()=>({
+      skills:[...document.querySelectorAll('section[data-order="0"] li')].map(li=>Math.round(li.getBoundingClientRect().left)),
+      headings:[...document.querySelectorAll('section[data-order="1"] > h2')].map(h=>h.textContent),
+      experience:[...document.querySelectorAll('section[data-order="1"]')].map(s=>{
+        const body=s.querySelector('.section-columns')
+        return {columns:getComputedStyle(body).columnCount,text:[...body.querySelectorAll('li')].map(li=>li.textContent)}
+      }),
+      education:document.querySelector('section[data-order="2"] .section-columns')
+    }))
+    assert.equal(new Set(evidence.skills).size,3)
+    assert.ok(evidence.headings.some(t=>t.includes('continued')))
+    assert.ok(evidence.experience.every(p=>p.columns==='2'))
+    assert.equal(evidence.education,null)
+    assert.deepEqual(evidence.experience.flatMap(p=>p.text),sections[1].text.split('\n').map(s=>s.slice(2)))
+    await page.setContent(render({...sample,design:'Grove',sections:[sections[0],sections[2]]},css))
+    await page.evaluate(paginate)
+    assert.equal(await page.locator('aside .section-columns').count(),0)
+    assert.equal(await page.locator('article .section-columns').count(),1)
+  }finally{await browser.close()}
+  const r=await browserPdf(sample,{binding:true,css,launch:()=>chromium.launch({channel:'chrome'}),send})
+  assert.equal(r.status,200)
+  assert.ok(pageCount(await r.arrayBuffer())>=2)
+})

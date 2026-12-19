@@ -210,3 +210,6 @@ pre { max-height: 42dvh; overflow: auto; padding: 13px; border-radius: 10px; bac
 #sectionChanges textarea[readonly] { background: #f6f5f9 }
 #sectionNotes:not(:empty), #sectionConflict:not(:empty) { padding: 10px 12px; background: #fff1d6; color: #69460d; border-radius: 10px; white-space: pre-wrap }
 @media (max-width: 560px) { #sectionChanges .change-grid { grid-template-columns: 1fr } }
+
+.section-layout{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;color:var(--muted);font-size:.83rem;font-weight:650}
+.section-layout select{width:auto;min-width:105px;padding:7px 9px;font-size:inherit}

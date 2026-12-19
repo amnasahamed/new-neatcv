@@ -36,6 +36,12 @@ header small{white-space:pre-wrap}
 .split{grid-template-columns:minmax(0,1.95fr) minmax(0,1fr)}
 .a10 section{min-height:12mm}
 main ul{list-style:disc;margin:0;padding:0}
+.section-columns{column-gap:6mm;column-fill:balance}
+.section-columns.cols-2{column-count:2}
+.section-columns.cols-3{column-count:3}
+.section-columns :is(h3,li,.meta){break-inside:avoid}
+.section-columns :is(h3,.meta){break-after:avoid}
+.section-columns p{orphans:2;widows:2}
 main.compact-auto{--gap:3.5mm!important}
 main.compact-auto p:not(.meta),main.compact-auto li{margin-top:3px}
 .hint{height:42px;background:linear-gradient(#e7e9ef 7px,transparent 7px) 0 4px/100% 17px;width:88%}
@@ -63,9 +69,12 @@ export function render(cv,css,guide=false){
   let main='',aside=''
   for(const [i,section] of cv.sections.entries()){
     if(!section.text.trim()&&!guide)continue
-    const lines=sectionLines(section.text)
-    const html='<section data-order="'+i+'">'+(section.title.trim()?'<h2>'+escape(section.title)+'</h2>':'')+(lines||'<div class="hint"></div>')+'</section>'
-    if(side && /skills|languages|tools|interests|certifications|contact/i.test(section.title))aside+=html
+    const lines=sectionLines(section.text)||'<div class="hint"></div>'
+    const columns=section.columns===2||section.columns===3?section.columns:1
+    const content=columns===1?lines:'<div class="section-columns cols-'+columns+'">'+lines+'</div>'
+    const html='<section data-order="'+i+'"'+(columns===1?'':' data-columns="'+columns+'"')+'>'+(section.title.trim()?'<h2>'+escape(section.title)+'</h2>':'')+content+'</section>'
+    // The template sidebar is sized for a single readable column.
+    if(side && columns===1 && /skills|languages|tools|interests|certifications|contact/i.test(section.title))aside+=html
     else main+=html
   }
   if(side&&(aside||n===7))main='<div class="'+(n===7?'':'split')+'"><article>'+main+'</article><aside>'+(n===7?img:'')+aside+'</aside></div>'
@@ -153,7 +162,7 @@ export function paginate(doc=document){
   function units(source){
     const groups=[]
     let carry=[]
-    for(const node of [...source.children]){
+    for(const node of [...(source.querySelector(':scope > .section-columns')||source).children]){
       if(node.matches('h3,.meta')){carry.push(node);continue}
       for(const item of node.tagName==='UL'?[...node.children]:[node]){
         groups.push([...carry,item]);carry=[]
@@ -162,7 +171,7 @@ export function paginate(doc=document){
     if(carry.length)groups.push(carry)
     return groups
   }
-  function start(title,continued,order){
+  function start(title,continued,order,columns){
     const section=doc.createElement('section')
     section.dataset.order=order
     if(title){
@@ -170,18 +179,23 @@ export function paginate(doc=document){
       if(continued){h.classList.add('continued');h.append(Object.assign(doc.createElement('small'),{textContent:' · continued'}))}
       section.append(h)
     }
+    if(columns==='2'||columns==='3'){
+      section.dataset.columns=columns
+      section.append(Object.assign(doc.createElement('div'),{className:'section-columns cols-'+columns}))
+    }
     flow.append(section)
     return section
   }
   function add(section,group){
+    const container=section.querySelector(':scope > .section-columns')||section
     const added=[]
     for(const item of group){
       const node=item.cloneNode(true)
       if(item.tagName==='LI'){
-        let list=section.lastElementChild
-        if(list?.tagName!=='UL'){list=doc.createElement('ul');section.append(list);added.push(list)}
+        let list=container.lastElementChild
+        if(list?.tagName!=='UL'){list=doc.createElement('ul');container.append(list);added.push(list)}
         list.append(node)
-      }else section.append(node)
+      }else container.append(node)
       added.push(node)
     }
     return {node:added.at(-1),undo:()=>added.reverse().forEach(node=>node.remove())}
@@ -213,14 +227,14 @@ export function paginate(doc=document){
     const groups=units(source)
     if(!groups.length)continue
     const hasPrior=flow.childElementCount>0
-    let target=start(title,false,order), placed=0, placedHere=0
+    let target=start(title,false,order,source.dataset.columns), placed=0, placedHere=0
     // Move a compact section as a whole if it would otherwise be split.
     if(!overflow&&hasPrior&&pages<limit&&groups.length<=6){
       const inserted=groups.map(group=>add(target,group))
       if(fits(page))continue
       const small=target.getBoundingClientRect().height<=42*pxPerMm
       for(const insertion of inserted.reverse())insertion.undo()
-      if(small){target.remove();next();target=start(title,false,order)}
+      if(small){target.remove();next();target=start(title,false,order,source.dataset.columns)}
     }
     for(let group of groups){
       for(;;){
@@ -238,7 +252,7 @@ export function paginate(doc=document){
         }else if(!placedHere)target.remove()
         const continued=placed>0
         next()
-        target=start(title,continued,order)
+        target=start(title,continued,order,source.dataset.columns)
         placedHere=0
       }
     }

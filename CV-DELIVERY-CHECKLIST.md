@@ -33,3 +33,7 @@ Use this for every paid CV before marking the order delivered.
 ### Staff AI change requests
 
 Open **Rewrite CV with AI**. Enter the requested wording change, target role, or job description. Confirm you have permission to send the current section text and request to the configured provider. Compare original and proposed wording, verify claims against the source, and apply only the selected sections. The AI does not get the separate name/contact fields or portrait in this flow. Confirm anything that needs a new fact with the client and add it manually.
+
+### Columns within a section
+
+Open a CV section and use **Columns** to choose one, two or three columns for that section only. The title stays above its text, and the same setting applies in the preview and PDF, including continued pages. Use columns for short lists such as Skills or Languages. For long Experience entries and online applications, prefer one column. A section with several columns is placed in the main text area rather than a narrow photo-template sidebar.
