@@ -57,8 +57,29 @@ test('staff, MCP, mobile review, private drafts and PDF', {timeout:90000},async 
  await p.locator('.formats button').last().click()
  assert.equal(await p.locator('details textarea').last().inputValue(),'- Editing')
  await p.check('#portal')
- await p.tap('#view')
+ assert.equal(await p.locator('#preview-panel').isVisible(),true)
  await p.frameLocator('iframe').locator('.a1 li').first().waitFor()
+ const followed=await p.locator('details textarea').last().evaluate(async field=>{
+   field.focus()
+   // The preview must update during continuous typing, not just at the end.
+   const frame=document.querySelector('iframe')
+   let updatedWhileTyping=false
+   for(let i=1;i<=12;i++){
+     field.value='- Editing live '+i
+     field.dispatchEvent(new Event('input',{bubbles:true}))
+     await new Promise(resolve=>setTimeout(resolve,35))
+     if(i<12&&frame.contentDocument?.body.textContent.includes('Editing live '))updatedWhileTyping=true
+   }
+   return {updatedWhileTyping,keptFocus:document.activeElement===field}
+ })
+ assert.deepEqual(followed,{updatedWhileTyping:true,keptFocus:true})
+ await p.frameLocator('iframe').getByText('Editing live 12',{exact:true}).waitFor()
+ assert.equal(await p.locator('#editor').isVisible(),true)
+ await p.tap('#expandPreview')
+ assert.equal(await p.locator('#editor').isVisible(),false)
+ await p.frameLocator('iframe').getByText('Editing live 12',{exact:true}).waitFor()
+ await p.tap('#edit')
+ assert.equal(await p.locator('#preview-panel').isVisible(),true)
  assert.equal(await p.evaluate(()=>Object.values(localStorage).some(v=>v.includes('Sample Author'))),false)
  p.once('dialog',d=>d.accept())
  await p.reload()

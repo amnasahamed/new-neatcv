@@ -47,10 +47,40 @@ function store(){
   standaloneDirty=true
   announceSave('Private draft · Not saved','pending')
 }
+const narrowPreview=matchMedia('(max-width: 820px)')
+const compactPreview=()=>narrowPreview.matches&&!document.body.classList.contains('preview')
+let proofSection=null,editScroll=0
+const editor=$('editor'),surface=$('surface')
+function focusProof(){
+  if(!compactPreview()||proofSection===null)return
+  const doc=frame.contentDocument
+  const target=proofSection==='header'?doc?.querySelector('main header'):
+    doc?.querySelector('section[data-order="'+proofSection+'"],h2[data-preview-section="'+proofSection+'"]')
+  if(!target)return
+  const ratio=frame.getBoundingClientRect().width/794
+  surface.scrollTop=Math.max(0,target.getBoundingClientRect().top*ratio-5)
+}
+editor.addEventListener('focusin',e=>{
+  if(!e.target.matches('input:not([type="file"]),textarea'))return
+  const section=e.target.closest('#sections > details')
+  proofSection=section?[...$('sections').children].indexOf(section):'header'
+  focusProof()
+})
+const visualViewport=window.visualViewport
+function fitKeyboard(){
+  const editing=!!document.activeElement?.matches('#editor input:not([type="file"]),#editor textarea')
+  const shortened=editing&&narrowPreview.matches&&visualViewport&&visualViewport.scale<1.05&&window.innerHeight-visualViewport.height>80
+  document.body.style.setProperty('--visible-editor-height',shortened?Math.floor(visualViewport.height)+'px':'')
+  document.body.classList.toggle('keyboard-compact',!!shortened)
+}
+visualViewport?.addEventListener('resize',fitKeyboard)
+window.addEventListener('resize',fitKeyboard)
+editor.addEventListener('focusin',fitKeyboard)
+editor.addEventListener('focusout',()=>requestAnimationFrame(fitKeyboard))
 function scale(){
   const w=$('surface').clientWidth
   if(!w)return
-  const ratio=zoomed?1:Math.min(1,(w-32)/794,Math.max(.42,($('surface').clientHeight-38)/1123))
+  const ratio=compactPreview()?Math.min(.62,(w-16)/794):zoomed?1:Math.min(1,(w-32)/794,Math.max(.42,($('surface').clientHeight-38)/1123))
   frame.style.transform='scale('+ratio+')'
   $('sheet').style.width=794*ratio+'px'
   $('sheet').style.height=frame.offsetHeight*ratio+'px'
@@ -58,11 +88,16 @@ function scale(){
 new ResizeObserver(scale).observe($('surface'))
 function preview(){
   clearTimeout(timer)
+  timer=0
   const guide=!cv.name&&!cv.role&&!cv.contact&&!cv.sections.some(s=>s.text.trim())
   frame.onload=()=>{
     const doc=frame.contentDocument
     if(!doc.querySelector('main'))return
     frame.style.height='1123px'
+    for(const section of doc.querySelectorAll('section[data-order]')){
+      const heading=section.querySelector('h2')
+      if(heading)heading.dataset.previewSection=section.dataset.order
+    }
     latestFit=paginate(doc)
     doc.documentElement.classList.add('cv-preview')
     const limit=cv.pageLimit===2?2:1
@@ -76,22 +111,27 @@ function preview(){
     $('fitAdvice').textContent=extra?(limit===1?'Allow a second page, tighten section spacing, or trim repeated details. Keep text readable.':'This draft is longer than two pages. Trim repeated details or tighten section spacing.'):'Allow two pages only for CVs that need the space. Exports keep your chosen text size.'
     $('compact').hidden=!(extra&&cv.spacing>3.5)
     scale()
+    focusProof()
   }
   frame.srcdoc=render(cv,css,guide)
 }
 function change(){
   store()
-  clearTimeout(timer)
-  timer=setTimeout(preview,130)
+  // Rate-limit live rendering without waiting for the user to stop typing.
+  if(!timer)timer=setTimeout(preview,75)
 }
 function tab(show){
+  if(show)editScroll=editor.scrollTop
   document.body.classList.toggle('preview',show)
   $('edit').setAttribute('aria-pressed',!show)
   $('view').setAttribute('aria-pressed',show)
+  fitKeyboard()
   preview()
+  if(!show)requestAnimationFrame(()=>{editor.scrollTop=editScroll})
 }
 $('edit').onclick=()=>tab(false)
 $('view').onclick=()=>tab(true)
+$('expandPreview').onclick=()=>{tab(true);$('view').focus({preventScroll:true})}
 $('zoom').onclick=()=>{
   zoomed=!zoomed
   $('zoom').textContent=zoomed?'Fit page':'Zoom in'

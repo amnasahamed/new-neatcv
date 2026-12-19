@@ -15,7 +15,7 @@
   accent-color: var(--forest);
 }
 *, *::before, *::after { box-sizing: border-box }
-body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: var(--ivory) }
+body { margin: 0; height: 100vh; height: var(--visible-editor-height, 100dvh); display: flex; flex-direction: column; background: var(--ivory) }
 [hidden] { display: none !important }
 :focus-visible { outline: 3px solid #4b3688; outline-offset: 3px }
 [tabindex="-1"]:focus { outline-offset: -4px }
@@ -109,6 +109,7 @@ details .row { margin-top: 8px }
 #fit.warn::before { background: #9a3820 }
 .toolbar .row { flex: none }
 .toolbar button { min-height: 39px; font-size: .8rem; padding-inline: 11px }
+#expandPreview { display: none }
 #zoom[aria-pressed="true"] { background: #dbd6e8 }
 #surface { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 18px 0 22px }
 #sheet { margin: 0 auto; overflow: hidden; width: 0; height: 0; background: white; box-shadow: 0 1px 2px #261f3943, 0 18px 42px #261f3929; }
@@ -161,7 +162,20 @@ pre { max-height: 42dvh; overflow: auto; padding: 13px; border-radius: 10px; bac
   #editor { padding: 14px 12px 40px; scrollbar-gutter: auto }
   .editor-intro { margin: 0 0 17px }
   h1 { font-size: clamp(2.45rem, 10vw, 3.6rem) }
-  body:not(.preview) #preview-panel, .preview #editor { display: none }
+  .preview #editor { display: none }
+  body:not(.preview) > main { display: grid; grid-template-rows: clamp(142px, 26dvh, 202px) minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) }
+  body:not(.preview) #preview-panel { grid-row: 1; min-height: 0; height: auto; border-bottom: 1px solid #d4d1df }
+  body:not(.preview) #editor { grid-row: 2; min-height: 0; height: auto; scroll-padding: 12px 0 }
+  body:not(.preview) #preview-panel .toolbar { padding: 3px 12px 3px; }
+  body:not(.preview) #preview-panel .toolbar button { min-height: 44px }
+  body:not(.preview) #preview-panel .toolbar .eyebrow { display: inline; margin-right: 8px }
+  body:not(.preview) #preview-panel #layout, body:not(.preview) #preview-panel #zoom { display: none }
+  body:not(.preview) #preview-panel #expandPreview { display: inline-flex; color: var(--forest-dark) }
+  body:not(.preview) #surface { padding: 5px 0; }
+  body:not(.preview) #surface iframe { pointer-events: none }
+  body.keyboard-compact:not(.preview) nav { display: none }
+  body.keyboard-compact:not(.preview) > main { grid-template-rows: minmax(80px, min(114px, 30dvh)) minmax(0, 1fr) }
+  body.keyboard-compact:not(.preview) #preview-panel .toolbar .eyebrow { display: none }
   .toolbar { padding: 9px 12px }
   .toolbar .row { gap: 5px }
   .toolbar button { min-height: 44px; padding: 7px; font-size: .74rem }
@@ -183,3 +197,5 @@ pre { max-height: 42dvh; overflow: auto; padding: 13px; border-radius: 10px; bac
 .logo .official-brand{display:block;width:128px;height:auto;flex:none}
 @media(max-width:720px){.logo .official-brand{width:96px}}
 @media(max-width:350px){.logo .official-brand{width:83px}}
+
+@media (max-width: 820px) and (max-height: 510px) { body:not(.preview) > main { grid-template-rows: 120px minmax(0, 1fr) } }
